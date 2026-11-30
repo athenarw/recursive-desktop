@@ -1,0 +1,22 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- RecursiveDesktop.exe: visual editor for config\layout.json. It calls recdesk.exe for Apply and Run. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>RecursiveDesktop</AssemblyName>
+    <RootNamespace>RecursiveDesktop.Editor</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The recursive orange arrow; also shown in the editor's title bar and taskbar. -->
+    <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
+    <!-- WPF needs real culture data (its default Language is en-US). -->
+    <InvariantGlobalization>false</InvariantGlobalization>
+    <!-- WPF0001: the Fluent ThemeMode API (dark mode) is marked experimental. -->
+    <NoWarn>$(NoWarn);WPF0001</NoWarn>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RecursiveDesktop.Core\RecursiveDesktop.Core.csproj" />
+  </ItemGroup>
+
+</Project>

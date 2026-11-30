@@ -1,0 +1,108 @@
+{
+  "version": 1,
+  "settings": {
+    "pollMilliseconds": 400,
+    "defaultTimeoutSeconds": 60,
+    "cpuIdleThresholdPercent": 35,
+    "cpuIdleForSeconds": 4,
+    "stageMaxWaitSeconds": 60,
+    "minStageGapSeconds": 2,
+    "launchBelowNormal": true,
+    "restoreNormalPriorityAfterSeconds": 45,
+    "verifyDelaySeconds": 3,
+    "verifyPasses": 2,
+    "virtualDesktopBackend": "auto",
+    "createMissingDesktops": true,
+    "renameDesktops": true,
+    "switchToDesktopWhenDone": "Main",
+    "elevatedTaskName": "\\RecursiveDesktop\\ElevatedApply",
+    "logFile": "logs\\layout.log"
+  },
+  "desktops": [
+    { "name": "Main", "enabled": true },
+    { "name": "Code", "enabled": true },
+    { "name": "Web", "enabled": true }
+  ],
+  "stages": [
+    { "name": "Terminals" },
+    { "name": "Chat" },
+    { "name": "Editors" },
+    { "name": "Browser" }
+  ],
+  "profiles": {
+    "terminals": [ "powershell", "gitbash", "wsl", "taskmgr" ]
+  },
+  "apps": [
+    {
+      "id": "powershell",
+      "name": "PowerShell",
+      "stage": 0,
+      "launch": { "command": "wt.exe", "arguments": "-w rd-powershell new-tab --title PowerShell --suppressApplicationTitle powershell.exe -NoLogo" },
+      "match": { "process": "WindowsTerminal", "title": "^PowerShell$" },
+      "place": { "desktop": "Main", "monitor": "primary", "rect": { "x": 0, "y": 0, "w": 50, "h": 50 } },
+      "settleSeconds": 1,
+      "notes": "Its own Windows Terminal window with a fixed title, so it can be told apart from the others. Use pwsh.exe for PowerShell 7."
+    },
+    {
+      "id": "gitbash",
+      "name": "Git Bash",
+      "stage": 0,
+      "launch": { "command": "wt.exe", "arguments": "-w rd-gitbash new-tab --title \"Git Bash\" --suppressApplicationTitle -d \"%USERPROFILE%\" \"C:\\Program Files\\Git\\bin\\bash.exe\" -i -l" },
+      "match": { "process": "WindowsTerminal", "title": "^Git Bash$" },
+      "place": { "desktop": "Main", "monitor": "primary", "rect": { "x": 50, "y": 0, "w": 50, "h": 50 } },
+      "settleSeconds": 1
+    },
+    {
+      "id": "wsl",
+      "name": "WSL",
+      "stage": 0,
+      "launch": { "command": "wt.exe", "arguments": "-w rd-wsl new-tab --title WSL --suppressApplicationTitle wsl.exe ~" },
+      "match": { "process": "WindowsTerminal", "title": "^WSL$" },
+      "place": { "desktop": "Main", "monitor": "primary", "rect": { "x": 0, "y": 50, "w": 50, "h": 50 } },
+      "timeoutSeconds": 90,
+      "settleSeconds": 1
+    },
+    {
+      "id": "taskmgr",
+      "name": "Task Manager",
+      "stage": 0,
+      "launch": { "command": "taskmgr.exe", "useShellExecute": true },
+      "match": { "process": "Taskmgr", "title": "^Task Manager$" },
+      "place": { "desktop": "Main", "monitor": "primary", "rect": { "x": 50, "y": 50, "w": 50, "h": 50 } },
+      "settleSeconds": 1,
+      "requiresElevation": true,
+      "notes": "Runs as admin; the elevated helper task (scripts\\install-tasks.ps1) places it."
+    },
+    {
+      "id": "slack",
+      "name": "Slack",
+      "stage": 1,
+      "launch": { "command": "%LOCALAPPDATA%\\slack\\slack.exe" },
+      "match": { "process": "slack", "title": "Slack" },
+      "place": { "desktop": "Web", "monitor": "primary", "rect": { "x": 50, "y": 0, "w": 50, "h": 100 } },
+      "settleSeconds": 3
+    },
+    {
+      "id": "vscode",
+      "name": "VS Code: my-project",
+      "stage": 2,
+      "launch": { "command": "%LOCALAPPDATA%\\Programs\\Microsoft VS Code\\Code.exe", "arguments": "--new-window \"%USERPROFILE%\\source\\my-project\"" },
+      "match": { "process": "Code", "title": "(^|\\ -\\ )my-project\\ -\\ Visual\\ Studio\\ Code$" },
+      "place": { "desktop": "Code", "monitor": "primary", "rect": { "x": 0, "y": 0, "w": 100, "h": 100 } },
+      "timeoutSeconds": 90,
+      "settleSeconds": 2.5,
+      "notes": "For a folder inside WSL: --new-window --remote wsl+Ubuntu /home/you/my-project, and add \\[WSL:\\ Ubuntu] to the title pattern."
+    },
+    {
+      "id": "firefox",
+      "name": "Firefox",
+      "stage": 3,
+      "launch": { "command": "C:\\Program Files\\Mozilla Firefox\\firefox.exe" },
+      "match": { "process": "firefox", "title": "Mozilla Firefox$" },
+      "place": { "desktop": "Web", "monitor": "primary", "rect": { "x": 0, "y": 0, "w": 50, "h": 100 } },
+      "timeoutSeconds": 90,
+      "settleSeconds": 4,
+      "notes": "Opens last. For several Firefox windows, keep one entry that launches Firefox and mark the rest 'Opened by another program' (session restore reopens them)."
+    }
+  ]
+}

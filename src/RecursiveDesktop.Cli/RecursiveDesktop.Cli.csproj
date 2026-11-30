@@ -1,0 +1,17 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- recdesk.exe: console version, for use from a terminal. -->
+  <PropertyGroup>
+    <OutputType>Exe</OutputType>
+    <AssemblyName>recdesk</AssemblyName>
+    <RootNamespace>RecursiveDesktop.Cli</RootNamespace>
+    <ApplicationManifest>app.manifest</ApplicationManifest>
+    <!-- The recursive orange arrow; also shown in the editor's title bar and taskbar. -->
+    <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RecursiveDesktop.Core\RecursiveDesktop.Core.csproj" />
+  </ItemGroup>
+
+</Project>

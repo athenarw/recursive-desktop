@@ -1,0 +1,48 @@
+﻿
+Microsoft Visual Studio Solution File, Format Version 12.00
+# Visual Studio Version 17
+VisualStudioVersion = 17.0.31903.59
+MinimumVisualStudioVersion = 10.0.40219.1
+Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "src", "src", "{2F9142FE-36C7-4B2B-8F12-3BDEDE02D9EB}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RecursiveDesktop.Core", "src\RecursiveDesktop.Core\RecursiveDesktop.Core.csproj", "{5429C406-655A-4405-B483-953617FBFFC4}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RecursiveDesktop.Cli", "src\RecursiveDesktop.Cli\RecursiveDesktop.Cli.csproj", "{64224BD6-F222-4E3E-9B59-F2F2782ED9B3}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RecursiveDesktop.CliHidden", "src\RecursiveDesktop.CliHidden\RecursiveDesktop.CliHidden.csproj", "{E940E59B-FD41-493C-BD76-02BB6A84F655}"
+EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "RecursiveDesktop.Editor", "src\RecursiveDesktop.Editor\RecursiveDesktop.Editor.csproj", "{E302F07C-6706-47A9-91E1-1C65A93E88BE}"
+EndProject
+Global
+	GlobalSection(SolutionConfigurationPlatforms) = preSolution
+		Debug|Any CPU = Debug|Any CPU
+		Release|Any CPU = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(SolutionProperties) = preSolution
+		HideSolutionNode = FALSE
+	EndGlobalSection
+	GlobalSection(ProjectConfigurationPlatforms) = postSolution
+		{5429C406-655A-4405-B483-953617FBFFC4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{5429C406-655A-4405-B483-953617FBFFC4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{5429C406-655A-4405-B483-953617FBFFC4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{5429C406-655A-4405-B483-953617FBFFC4}.Release|Any CPU.Build.0 = Release|Any CPU
+		{64224BD6-F222-4E3E-9B59-F2F2782ED9B3}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{64224BD6-F222-4E3E-9B59-F2F2782ED9B3}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{64224BD6-F222-4E3E-9B59-F2F2782ED9B3}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{64224BD6-F222-4E3E-9B59-F2F2782ED9B3}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E940E59B-FD41-493C-BD76-02BB6A84F655}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E940E59B-FD41-493C-BD76-02BB6A84F655}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E940E59B-FD41-493C-BD76-02BB6A84F655}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E940E59B-FD41-493C-BD76-02BB6A84F655}.Release|Any CPU.Build.0 = Release|Any CPU
+		{E302F07C-6706-47A9-91E1-1C65A93E88BE}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{E302F07C-6706-47A9-91E1-1C65A93E88BE}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{E302F07C-6706-47A9-91E1-1C65A93E88BE}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{E302F07C-6706-47A9-91E1-1C65A93E88BE}.Release|Any CPU.Build.0 = Release|Any CPU
+	EndGlobalSection
+	GlobalSection(NestedProjects) = preSolution
+		{5429C406-655A-4405-B483-953617FBFFC4} = {2F9142FE-36C7-4B2B-8F12-3BDEDE02D9EB}
+		{64224BD6-F222-4E3E-9B59-F2F2782ED9B3} = {2F9142FE-36C7-4B2B-8F12-3BDEDE02D9EB}
+		{E940E59B-FD41-493C-BD76-02BB6A84F655} = {2F9142FE-36C7-4B2B-8F12-3BDEDE02D9EB}
+		{E302F07C-6706-47A9-91E1-1C65A93E88BE} = {2F9142FE-36C7-4B2B-8F12-3BDEDE02D9EB}
+	EndGlobalSection
+EndGlobal

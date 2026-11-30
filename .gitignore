@@ -1,0 +1,34 @@
+# Build output
+bin/
+obj/
+dist/
+*.pdb
+*.user
+*.suo
+.vs/
+.idea/
+*.swp
+*.tmp
+
+# Your own layouts, logs and window snapshots: they contain window titles, folder paths,
+# user and host names. Keep them out of the public repo. (layouts/example.json is the public sample.)
+layouts-private/
+# The old location of the personal layout, from before layouts-private/ existed.
+config/
+
+# Developer notes: kept on this computer only
+private/
+
+# Runtime files, wherever they end up
+logs/
+*.log
+*.log.old
+*.bak
+snapshots/
+
+# Secrets, should any ever appear
+.env
+.env.*
+
+.DS_Store
+Thumbs.db

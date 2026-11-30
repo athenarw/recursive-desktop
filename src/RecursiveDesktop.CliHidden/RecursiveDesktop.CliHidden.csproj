@@ -1,0 +1,23 @@
+<Project Sdk="Microsoft.NET.Sdk">
+
+  <!-- recdeskw.exe: the same code as recdesk.exe built as a Windows app, so no console window flashes
+       when it runs from Task Scheduler or a shortcut. Output still goes to the log file. -->
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <AssemblyName>recdeskw</AssemblyName>
+    <RootNamespace>RecursiveDesktop.Cli</RootNamespace>
+    <ApplicationManifest>..\RecursiveDesktop.Cli\app.manifest</ApplicationManifest>
+    <!-- The recursive orange arrow; also shown in the editor's title bar and taskbar. -->
+    <ApplicationIcon>..\..\assets\icon.ico</ApplicationIcon>
+    <EnableDefaultCompileItems>false</EnableDefaultCompileItems>
+  </PropertyGroup>
+
+  <ItemGroup>
+    <Compile Include="..\RecursiveDesktop.Cli\**\*.cs" Exclude="..\RecursiveDesktop.Cli\obj\**;..\RecursiveDesktop.Cli\bin\**" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <ProjectReference Include="..\RecursiveDesktop.Core\RecursiveDesktop.Core.csproj" />
+  </ItemGroup>
+
+</Project>
