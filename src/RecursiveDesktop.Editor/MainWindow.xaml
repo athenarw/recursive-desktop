@@ -81,6 +81,8 @@
                         ToolTip="Show outlines where this desktop's windows will go (click one to close)" />
                 <Button Content="Apply now" Click="Apply_Click" ToolTip="Move already-open windows into place (launches nothing)" />
                 <Button Content="Run all now" Click="Run_Click" ToolTip="Do the full staged startup now" />
+                <Button Content="Close extra windows…" Click="CloseExtras_Click"
+                        ToolTip="Review and close every open window that isn't part of startup, to get back to your startup layout" />
                 <Button Content="Create missing desktops" Click="CreateDesktops_Click"
                         ToolTip="Create Windows virtual desktops until there are as many as in the layout, and name them" />
                 <Separator />
@@ -162,6 +164,18 @@
             <!-- ============ Centre: the selected desktop's layout ============ -->
             <DockPanel Grid.Column="2" Grid.Row="0" Margin="6">
                 <TextBlock x:Name="CanvasTitle" DockPanel.Dock="Top" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,6" />
+                <DockPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                    <StackPanel DockPanel.Dock="Right" Orientation="Horizontal" VerticalAlignment="Top" Margin="8,4,0,0">
+                        <TextBlock Text="Monitor:" VerticalAlignment="Center" Margin="0,0,4,0" Opacity="0.75" />
+                        <ComboBox x:Name="ArrangeMonitorCombo" Width="170"
+                                  ToolTip="Which monitor the arrangement uses. Auto = the one most of this desktop's programs are on." />
+                        <Button x:Name="UndoArrangeButton" Content="Undo" Click="UndoArrange_Click" Margin="6,0,0,0" IsEnabled="False"
+                                ToolTip="Put the programs back where they were before the last arrangement" />
+                    </StackPanel>
+                    <TextBlock DockPanel.Dock="Left" Text="Arrange:" FontWeight="SemiBold" VerticalAlignment="Top" Margin="0,14,8,0"
+                               ToolTip="Click a layout to arrange this desktop's ticked programs, in their current left-to-right order" />
+                    <WrapPanel x:Name="PresetPanel" />
+                </DockPanel>
                 <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,6,0,0"
                            Text="Drag a box to move it. Select it to get handles on every side and corner for resizing. Snaps to 0.5% of the monitor's usable area (hold Shift to turn snapping off). Faded boxes are left out of startup. Programs with no desktop set appear on every desktop." />
                 <Border BorderBrush="#FF555555" BorderThickness="1" Background="#FF1B1B1F" ClipToBounds="True">

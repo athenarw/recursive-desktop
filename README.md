@@ -15,9 +15,11 @@ If you work across several virtual desktops (terminals on one, editors on anothe
   - Missing desktops are created and named.
   - Positions are stored as percentages of each monitor's usable area, so they survive resolution changes.
 - **Starts from what you already have.** *Scan open windows* reads every window on every virtual desktop and builds the layout from it.
+- **Arranges a desktop in one click.** The *Arrange* bar above the canvas has the Windows 11 Snap layouts (halves, ⅔ + ⅓, half + 2 stacked, quarters, ¼ + ½ + ¼, top + bottom) plus three equal columns. It fills them with the desktop's ticked programs in left-to-right order, and *Undo* puts them back.
 - **Lets you arrange things visually.** The editor shows your real monitors to scale. Drag windows around, resize them from any edge or corner, or type exact pixel positions.
 - **Lets you switch things off.** Untick a program or a whole desktop to leave it out of startup without deleting it.
   - The *Check* and *Uncheck* menus tick or untick everything with a given status, such as "not open" or "in place".
+- **Gets you back to a clean slate.** *Close extra windows* lists every open window that isn't part of startup and closes the ones you tick. It's a normal close, as if you'd clicked X, so apps can still ask you to save.
 - **Re-runs at any time.** *Apply* moves open windows back where they belong; *Run* does the whole startup without a reboot.
 - **Supports several layouts.** Keep one for work and one for home, and use *File → Save as / Open*.
 - **Runs without AI or a resident process.** It's a small .NET program, JSON layout files and two scheduled tasks. It does its job and exits.
@@ -95,6 +97,7 @@ recdesk apply     [--profile P] [--only a,b] [--wait 30]
 recdesk scan      [--not-open keep|park|remove] [--dry-run]
 recdesk capture   [--only a,b] [--dry-run]
 recdesk snapshot  [--out folder]
+recdesk tidy      [--yes]                 lists windows that aren't part of startup; --yes closes them
 recdesk status | preview | windows | monitors | desktops | validate
 ```
 
@@ -117,8 +120,8 @@ Every command takes `--config <layout.json>`; the default is `layouts-private\de
 - **Windows Terminal.** Each terminal gets its own named window with a fixed tab title, which is how Recursive Desktop tells them apart. In Terminal's settings, turn off *Startup → Open windows from a previous session*.
 - **Firefox and other browsers.** Only one entry needs to launch the browser; session restore reopens the other windows, and Recursive Desktop waits for them.
   - Turn on Firefox's *Open previous windows and tabs*.
-  - Windows labelled like `[Research] … — Mozilla Firefox` (for example by Ninetails) are matched by their label.
-- **VS Code.** Started with no folder, VS Code reopens your previous windows. To open a specific folder, add it to the arguments: `--new-window C:\path`, `--remote wsl+Ubuntu /home/you/project` or `--remote ssh-remote+host /path`.
+  - Windows labelled like `[Research] … — Mozilla Firefox` (for example by Ninetails) are matched by the label alone, so switching tabs doesn't matter. Scanning also shortens older rules that matched a whole title.
+- **VS Code.** Windows are matched by folder (`my-project - Visual Studio Code`) or by remote suffix (`[SSH: host] - Visual Studio Code`), so the open file doesn't matter. Started with no folder, VS Code reopens your previous windows. To open a specific folder, add it to the arguments: `--new-window C:\path`, `--remote wsl+Ubuntu /home/you/project` or `--remote ssh-remote+host /path`.
 - **Store apps** (Settings, Calculator) need a launch command filled in by hand.
 - **Virtual desktops.** Windows has no public API for moving other programs' windows between desktops, so Recursive Desktop uses the same internal interfaces as other desktop tools. A major Windows update can break them. If that happens, `recdesk desktops` reports it, and you can point `virtualDesktopCliPath` at [MScholtes/VirtualDesktop](https://github.com/MScholtes/VirtualDesktop) as a fallback.
 

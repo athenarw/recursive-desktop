@@ -6,6 +6,8 @@ namespace RecursiveDesktop.Core;
 
 public sealed record CaptureChange(AppEntry App, string Description);
 
+public sealed record ExtraWindow(WindowInfo Window, int? DesktopIndex, string Desktop, string Monitor);
+
 public sealed record ImportResult(int DesktopsAdded, List<AppEntry> Updated, List<AppEntry> Added,
     List<AppEntry> NotOpen, int Removed, int MovedToNotOpen);
 
@@ -62,6 +64,7 @@ public sealed class LayoutEngine
         if (!o.DryRun) Desktops.Ensure(_cfg);
 
         var priority = new PriorityManager();
+        var launchedSessionApps = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         var placed = new List<Placed>();
         var deferred = new List<AppEntry>();
         var s = _cfg.Settings;
@@ -98,8 +101,15 @@ public sealed class LayoutEngine
                         p.Done = true;
                     }
                 }
+                else if (IsRepeatSessionLaunch(app, snapshot, launchedSessionApps))
+                {
+                    // Starting Firefox (or VS Code with no folder) again while it's running opens a blank extra
+                    // window. Its own session restore brings this window back, so wait for it instead.
+                    _log.Info($"  {app.Name}: {WindowMatcher.StripExe(app.Match.Process)} is already starting or running; waiting for its session restore");
+                }
                 else
                 {
+                    if (IsSessionApp(app)) launchedSessionApps.Add(WindowMatcher.StripExe(app.Match.Process));
                     foreach (var w in existing) p.Before.Add(w.Handle);
                     bool low = (app.LaunchBelowNormal ?? s.LaunchBelowNormal) && !app.RequiresElevation;
                     var r = o.DryRun ? new LaunchResult(true, null, "would launch") : Launcher.Launch(app.Launch, low);
@@ -365,6 +375,9 @@ public sealed class LayoutEngine
         var added = new List<AppEntry>();
         var notOpenApps = new List<AppEntry>();
 
+        // 0. Rules saved by older scans that matched a whole "[Label] …" title now match just the label.
+        if (!dryRun) SimplifyLabelPatterns(_cfg, _log);
+
         // 1. Existing apps keep their identity; just refresh where they are. Most specific rules first.
         foreach (var app in _cfg.Apps.OrderByDescending(Specificity).ToList())
         {
@@ -574,6 +587,29 @@ public sealed class LayoutEngine
         return app;
     }
 
+    // ------------------------------------------------------------------ tidy
+
+    /// <summary>
+    /// Every open window that no switched-on startup program accounts for: what "Close extra windows"
+    /// offers to close. Each startup program claims the windows it would place (one, or all with pick "all"),
+    /// most specific rules first, exactly as a run would. Shell parts and hidden helpers are never listed.
+    /// </summary>
+    public List<ExtraWindow> FindExtraWindows(RunOptions o)
+    {
+        var snap = ScanWindows(out var desk);
+        foreach (var app in AppSelector.Select(_cfg, o, _log).OrderByDescending(Specificity))
+        {
+            var m = Matches(app, snap).ToList();
+            foreach (var w in app.Match.Pick == PickMode.All ? m : m.Take(1)) _claimed.Add(w.Handle);
+        }
+        return snap.Where(w => !_claimed.Contains(w.Handle))
+            .Select(w => new ExtraWindow(w, desk[w.Handle],
+                desk[w.Handle] is int d ? $"{d + 1}. {Desktops.NameOf(d, _cfg)}" : "?",
+                Monitors.FromWindow(w.Handle, _monitors).Key))
+            .OrderBy(x => x.DesktopIndex ?? int.MaxValue).ThenBy(x => x.Window.ProcessName, StringComparer.OrdinalIgnoreCase)
+            .ToList();
+    }
+
     // ------------------------------------------------------------------ snapshot
 
     /// <summary>
@@ -736,6 +772,41 @@ public sealed class LayoutEngine
     }
 
     // ------------------------------------------------------------------ helpers
+
+    /// <summary>A session-restoring app started with no arguments (plain "firefox.exe", "Code.exe").</summary>
+    internal static bool IsSessionApp(AppEntry a) =>
+        SessionRestorers.Contains(WindowMatcher.StripExe(a.Match.Process)) && string.IsNullOrWhiteSpace(a.Launch.Arguments);
+
+    private static bool IsRepeatSessionLaunch(AppEntry a, List<WindowInfo> snapshot, HashSet<string> launched)
+    {
+        if (!IsSessionApp(a)) return false;
+        var proc = WindowMatcher.StripExe(a.Match.Process);
+        return launched.Contains(proc) || snapshot.Any(w => w.ProcessName.Equals(proc, StringComparison.OrdinalIgnoreCase));
+    }
+
+    /// <summary>
+    /// Old scans saved a whole title for windows labelled "[Label] …" (Ninetails' Firefox labels), so a tab
+    /// change made the window look closed. Shorten those rules to just the label. Returns how many changed.
+    /// </summary>
+    public static int SimplifyLabelPatterns(LayoutConfig cfg, ILog? log = null)
+    {
+        int n = 0;
+        foreach (var a in cfg.Apps)
+        {
+            var t = a.Match.Title;
+            if (string.IsNullOrEmpty(t)) continue;
+            // An escaped "^\[Label]" followed by more of the title.
+            var m = Regex.Match(t, @"^\^\\\[((?:[^\]\\]|\\.)+)\]");
+            if (!m.Success || m.Length == t.Length) continue;
+            a.Match.Title = m.Value;
+            var label = Regex.Unescape(m.Groups[1].Value);
+            if (a.Name.Contains($"[{label}]") && a.Name.IndexOf($"[{label}]", StringComparison.Ordinal) + label.Length + 2 < a.Name.Length)
+                a.Name = a.Name[..(a.Name.IndexOf($"[{label}]", StringComparison.Ordinal) + label.Length + 2)];
+            log?.Info($"  {a.Name}: now matches any window labelled [{label}]");
+            n++;
+        }
+        return n;
+    }
 
     /// <summary>Rough measure of how specific a match rule is: a title pattern beats process-only, a class adds a bit.</summary>
     private static int Specificity(AppEntry a) =>

@@ -135,6 +135,16 @@ public static class WindowMatcher
     }
 }
 
+public static class WindowCloser
+{
+    /// <summary>
+    /// Ask a window to close, the same as clicking its X: the app can still ask to save first, and nothing
+    /// is force-killed. False if the window is gone or refuses the request (admin windows refuse a normal process).
+    /// </summary>
+    public static bool RequestClose(IntPtr hwnd) =>
+        NativeMethods.IsWindow(hwnd) && NativeMethods.PostMessage(hwnd, NativeMethods.WM_CLOSE, IntPtr.Zero, IntPtr.Zero);
+}
+
 public sealed record PlaceOutcome(bool Ok, bool AccessDenied, string Detail);
 
 public static class WindowPlacer
@@ -147,11 +157,12 @@ public static class WindowPlacer
     public static RECT ToPixels(PercentRect p, MonitorInfo m)
     {
         var wa = m.WorkArea;
-        int x = wa.Left + (int)Math.Round(wa.Width * p.X / 100.0);
-        int y = wa.Top + (int)Math.Round(wa.Height * p.Y / 100.0);
-        int w = Math.Max(40, (int)Math.Round(wa.Width * p.W / 100.0));
-        int h = Math.Max(40, (int)Math.Round(wa.Height * p.H / 100.0));
-        return RECT.FromXYWH(x, y, w, h);
+        // Round each edge, not the size, so neighbouring windows (e.g. three thirds) meet exactly.
+        int l = wa.Left + (int)Math.Round(wa.Width * p.X / 100.0, MidpointRounding.AwayFromZero);
+        int t = wa.Top + (int)Math.Round(wa.Height * p.Y / 100.0, MidpointRounding.AwayFromZero);
+        int r = wa.Left + (int)Math.Round(wa.Width * (p.X + p.W) / 100.0, MidpointRounding.AwayFromZero);
+        int b = wa.Top + (int)Math.Round(wa.Height * (p.Y + p.H) / 100.0, MidpointRounding.AwayFromZero);
+        return RECT.FromXYWH(l, t, Math.Max(40, r - l), Math.Max(40, b - t));
     }
 
     public static PercentRect ToPercent(RECT r, MonitorInfo m)

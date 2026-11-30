@@ -16,6 +16,8 @@ internal static class Program
           capture    Copy the current position/desktop of open windows into the config.
           scan       Import every open window on every desktop: adds missing desktops, updates known
                      apps, and adds the rest as new apps in an "Imported" stage.
+          tidy       List open windows that aren't part of startup; with --yes, ask them to close
+                     (like clicking X: apps can still ask to save; nothing is force-killed).
           snapshot   Write a text list of every open window, by desktop, to <layout folder>\snapshots.
           status     Show which apps are open and whether they're in place.
           preview    Show where every window would go, in pixels.
@@ -38,6 +40,7 @@ internal static class Program
           --not-open <what>    scan: what to do with layout apps that aren't open: keep (default), park
                                (untick and move to the editor's "Not open" folder) or remove.
           --out <folder>       snapshot: where to write the file.
+          --yes                tidy: actually close the windows (without it, tidy only lists them).
           --verbose            Show debug output.
 
         recdeskw.exe is the same program without a console window, for shortcuts and Task Scheduler.
@@ -90,6 +93,7 @@ internal static class Program
                 case "apply": return RunLocked(() => new LayoutEngine(cfg, log).Apply(opts), log, skipLock: a.ElevatedOnly);
                 case "capture": return Capture(cfg, configPath, log, opts);
                 case "scan": return Scan(cfg, configPath, log, a.DryRun, a.NotOpen);
+                case "tidy": return Tidy(cfg, log, opts, a.Yes);
                 case "snapshot":
                     var dir = a.Out ?? Path.Combine(Path.GetDirectoryName(configPath)!, "snapshots");
                     Console.WriteLine(new LayoutEngine(cfg, log).WriteSnapshot(dir));
@@ -155,6 +159,25 @@ internal static class Program
         ConfigStore.Save(cfg, path);
         log.Info($"Saved to {path} (previous version kept as layout.json.bak). New apps are in the 'Imported' stage; " +
                  "check their launch commands in the editor.");
+        return 0;
+    }
+
+    private static int Tidy(LayoutConfig cfg, Log log, RunOptions o, bool yes)
+    {
+        var extras = new LayoutEngine(cfg, log).FindExtraWindows(o);
+        if (extras.Count == 0) { Console.WriteLine("Every open window is part of startup. Nothing to close."); return 0; }
+        Table.Print(new[] { "Desktop", "Process", "Title" },
+            extras.Select(x => new[] { x.Desktop, x.Window.ProcessName, x.Window.Title }));
+        if (!yes)
+        {
+            Console.WriteLine($"\n{extras.Count} window(s) aren't part of startup. Run 'recdesk tidy --yes' to close them.");
+            return 0;
+        }
+        int closed = 0;
+        foreach (var x in extras)
+            if (WindowCloser.RequestClose(x.Window.Handle)) closed++;
+            else log.Warn($"Couldn't ask {x.Window} to close (it may run as admin).");
+        log.Info($"Asked {closed} of {extras.Count} window(s) to close. Apps with unsaved work may ask first.");
         return 0;
     }
 
@@ -231,6 +254,7 @@ internal sealed class Args
     public bool Verbose { get; private set; }
     public double Wait { get; private set; }
     public string? Out { get; private set; }
+    public bool Yes { get; private set; }
     public NotOpenPolicy NotOpen { get; private set; } = NotOpenPolicy.Keep;
 
     public static Args Parse(string[] argv)
@@ -255,6 +279,7 @@ internal sealed class Args
                 case "--elevated-only": a.ElevatedOnly = true; break;
                 case "--all": a.All = true; break;
                 case "--out": a.Out = Next(); break;
+                case "--yes": case "-y": a.Yes = true; break;
                 case "--not-open":
                     a.NotOpen = Next().ToLowerInvariant() switch
                     {

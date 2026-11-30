@@ -92,6 +92,7 @@ public partial class MainWindow : Window
         UpdateThemeMenu();
         BuildBulkMenu(CheckMenu, check: true);
         BuildBulkMenu(UncheckMenu, check: false);
+        BuildPresetButtons();
 
         SourceInitialized += (_, _) => EditorTheme.ApplyTitleBar(this);
         // Tunnels before an item's own handler, so a stale drag candidate never survives a new press.
@@ -1814,6 +1815,149 @@ public partial class MainWindow : Window
         }
     }
 
+    // ================================================================ arrangement presets
+
+    private const string AutoMonitor = "Auto";
+    private List<(AppEntry App, string Monitor, double X, double Y, double W, double H, TargetState State)>? _undoArrange;
+
+    /// <summary>One button per preset, each with a small picture of its layout.</summary>
+    private void BuildPresetButtons()
+    {
+        var accent = new SolidColorBrush(Color.FromRgb(0xFF, 0x7A, 0x1A));
+        var frame = new SolidColorBrush(Color.FromRgb(0x80, 0x84, 0x90));
+        foreach (var p in ArrangePresets.All)
+        {
+            const double iw = 46, ih = 28, pad = 2;
+            var icon = new Canvas { Width = iw, Height = ih };
+            icon.Children.Add(new Rectangle { Width = iw, Height = ih, Stroke = frame, StrokeThickness = 1, RadiusX = 3, RadiusY = 3 });
+            foreach (var (x, y, w, h) in p.Slots)
+            {
+                var r = new Rectangle
+                {
+                    Width = Math.Max(2, (iw - 2 * pad) * w / 100 - 2),
+                    Height = Math.Max(2, (ih - 2 * pad) * h / 100 - 2),
+                    Fill = accent,
+                    Opacity = 0.85,
+                    RadiusX = 1.5, RadiusY = 1.5,
+                };
+                Canvas.SetLeft(r, pad + (iw - 2 * pad) * x / 100 + 1);
+                Canvas.SetTop(r, pad + (ih - 2 * pad) * y / 100 + 1);
+                icon.Children.Add(r);
+            }
+            var content = new StackPanel();
+            content.Children.Add(icon);
+            content.Children.Add(new TextBlock { Text = p.Name, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) });
+            var btn = new Button
+            {
+                Content = content,
+                Padding = new Thickness(6, 4, 6, 4),
+                Margin = new Thickness(0, 0, 6, 4),
+                ToolTip = $"{p.Description}\n" +
+                          (p.Slots.Count == 1 ? "Every ticked program on this desktop fills the monitor." :
+                           $"Fills {p.Slots.Count} windows with this desktop's ticked programs, in their current left-to-right order."),
+            };
+            btn.Click += (_, _) => ApplyPreset(p);
+            PresetPanel.Children.Add(btn);
+        }
+    }
+
+    /// <summary>The monitor picked in the Arrange bar, or (Auto) the one most of these programs are on.</summary>
+    private MonitorInfo ArrangeMonitor(List<AppEntry> apps)
+    {
+        if (ArrangeMonitorCombo.SelectedItem is string key && key != AutoMonitor && Monitors.Resolve(key, _monitors) is { } picked)
+            return picked;
+        var common = apps.GroupBy(a => MonitorFor(a, out _).DeviceName).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key;
+        return _monitors.FirstOrDefault(m => m.DeviceName == common) ?? Monitors.Primary(_monitors);
+    }
+
+    private void ApplyPreset(ArrangePreset preset)
+    {
+        CommitEdits();
+        var desk = _cfg.Desktops.ElementAtOrDefault(_canvasDesktop);
+        if (desk == null) return;
+        var candidates = _cfg.Apps
+            .Where(a => a.Enabled && !a.NotOpenAtLastScan && ReferenceEquals(AppSelector.DesktopFor(_cfg, a), desk))
+            .ToList();
+        if (candidates.Count == 0)
+        {
+            SetStatus($"No ticked programs on desktop {_canvasDesktop + 1} to arrange.");
+            return;
+        }
+
+        var mon = ArrangeMonitor(candidates);
+        // Prefer the programs already on that monitor; if none are, bring the desktop's programs to it.
+        var onMonitor = candidates.Where(a => MonitorFor(a, out _).DeviceName == mon.DeviceName).ToList();
+        var apps = (onMonitor.Count > 0 ? onMonitor : candidates)
+            .Select(a => (App: a, Rect: TargetRect(a, MonitorFor(a, out _))))
+            .OrderBy(t => (t.Rect.Left + t.Rect.Right) / 2).ThenBy(t => (t.Rect.Top + t.Rect.Bottom) / 2)
+            .Select(t => t.App)
+            .ToList();
+
+        _undoArrange = apps.Select(a => (a, a.Place.Monitor, a.Place.Rect.X, a.Place.Rect.Y, a.Place.Rect.W, a.Place.Rect.H, a.Place.State)).ToList();
+        List<AppEntry> moved;
+        _dragging = true; // one redraw at the end, not one per property
+        try { moved = ArrangePresets.Apply(preset, apps, mon); }
+        finally { _dragging = false; }
+
+        Redraw();
+        ShowDetails(refreshOnly: true);
+        UndoArrangeButton.IsEnabled = true;
+        int notMoved = apps.Count - moved.Count;
+        SetStatus($"{preset.Name}: arranged {moved.Count} program(s) on {mon.Key}" +
+                  (notMoved > 0 ? $"; {notMoved} more on this monitor weren't moved (this layout has {preset.Slots.Count} slots)" : "") +
+                  ". Click Apply now to move the real windows, and Save to keep it.");
+    }
+
+    private void UndoArrange_Click(object sender, RoutedEventArgs e)
+    {
+        if (_undoArrange == null) return;
+        _dragging = true;
+        try
+        {
+            foreach (var (a, monitor, x, y, w, h, state) in _undoArrange)
+            {
+                a.Place.Monitor = monitor;
+                a.Place.Rect.X = x; a.Place.Rect.Y = y; a.Place.Rect.W = w; a.Place.Rect.H = h;
+                a.Place.State = state;
+            }
+        }
+        finally { _dragging = false; }
+        _undoArrange = null;
+        UndoArrangeButton.IsEnabled = false;
+        Redraw();
+        ShowDetails(refreshOnly: true);
+        SetStatus("Arrangement undone.");
+    }
+
+    /// <summary>Offer to close every window that no ticked startup program accounts for.</summary>
+    private void CloseExtras_Click(object sender, RoutedEventArgs e)
+    {
+        CommitEdits();
+        var extras = new LayoutEngine(_cfg, new Log(null, false, false), _desktops)
+            .FindExtraWindows(new RunOptions { Profile = SelectedProfile });
+        if (extras.Count == 0)
+        {
+            MessageBox.Show(this, "Every open window is part of startup. Nothing to close.", "Close extra windows",
+                MessageBoxButton.OK, MessageBoxImage.Information);
+            return;
+        }
+        var dlg = new CloseExtrasDialog(extras, SelectedProfile) { Owner = this };
+        if (dlg.ShowDialog() != true) return;
+
+        int asked = 0;
+        foreach (var x in dlg.Selected)
+        {
+            if (WindowCloser.RequestClose(x.Window.Handle)) { asked++; AppendLog($"  closing: {x.Window.ProcessName}: {x.Window.Title}"); }
+            else AppendLog($"  couldn't ask {x.Window.ProcessName}: {x.Window.Title} to close (it may run as admin)");
+        }
+        SetStatus($"Asked {asked} window(s) to close. Apps with unsaved work may ask you first.");
+
+        // Give the apps a moment, then refresh what's open.
+        var timer = new DispatcherTimer { Interval = TimeSpan.FromSeconds(2) };
+        timer.Tick += (_, _) => { timer.Stop(); RefreshStatus(quiet: true); if (SelectedApp is { } a) UpdateLiveText(a); };
+        timer.Start();
+    }
+
     private void Refresh_Click(object sender, RoutedEventArgs e)
     {
         RefreshMonitors();
@@ -1824,6 +1968,11 @@ public partial class MainWindow : Window
     private void RefreshMonitors(bool redraw = true)
     {
         _monitors = Monitors.GetAll();
+        var keep = ArrangeMonitorCombo.SelectedItem as string;
+        var items = new List<string> { AutoMonitor };
+        items.AddRange(_monitors.Select(m => m.Key));
+        ArrangeMonitorCombo.ItemsSource = items;
+        ArrangeMonitorCombo.SelectedItem = keep != null && items.Contains(keep) ? keep : AutoMonitor;
         MonitorSummaryText.Text = string.Join("   ", _monitors.Select(m =>
             $"{m.Index}: {m.Key} {m.Bounds.Width}×{m.Bounds.Height} @{m.ScalePercent}%{(m.IsPrimary ? "*" : "")}"));
         if (_selection is DesktopDef) UpdateMonitorList();
