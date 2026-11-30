@@ -842,7 +842,7 @@ public sealed class LayoutEngine
                 continue;
             }
 
-            var r = WindowPlacer.Place(w.Handle, target, app.Place.State);
+            var r = PlaceVisibly(w.Handle, target, app.Place.State, out int? cameFrom);
             if (r.AccessDenied)
             {
                 _log.Info($"  {app.Name}: {r.Detail}");
@@ -851,10 +851,15 @@ public sealed class LayoutEngine
             }
 
             string deskText = "";
-            if (desk is int d)
+            int? goTo = desk ?? cameFrom; // no desktop set: put it back where it was
+            if (goTo is int d)
             {
-                deskText = Desktops.Move(w.Handle, d) ? $", desktop {d + 1} ({Desktops.NameOf(d, _cfg)})" : ", couldn't move it to its desktop";
-                if (deskText.StartsWith(", couldn't")) _failures++;
+                bool ok = Desktops.Move(w.Handle, d);
+                if (desk != null)
+                {
+                    deskText = ok ? $", desktop {d + 1} ({Desktops.NameOf(d, _cfg)})" : ", couldn't move it to its desktop";
+                    if (!ok) _failures++;
+                }
             }
 
             if (r.Ok) _log.Info($"  {app.Name}: {r.Detail} on {mon.Key} at {target}{deskText}");
@@ -862,6 +867,37 @@ public sealed class LayoutEngine
             placed.Add(new Placed(app, w.Handle, target));
         }
     }
+
+    /// <summary>
+    /// Resize a window while it's visible. Apps that draw with the GPU (Slack, Firefox, VS Code, Chrome and other
+    /// Electron/Chromium apps) stop drawing while their window is on another virtual desktop; resizing them
+    /// there can leave them frozen at the old picture until they're resized again. So a window on another
+    /// desktop is brought to the current desktop for the move, then sent on its way by the caller.
+    /// <paramref name="cameFrom"/> is the desktop it was on, if it was moved here.
+    /// </summary>
+    private PlaceOutcome PlaceVisibly(IntPtr hwnd, RECT target, TargetState state, out int? cameFrom)
+    {
+        cameFrom = null;
+        if (_cfg.Settings.ResizeHiddenWindowsVisibly && Desktops.CanMoveWindows)
+        {
+            var now = WindowEnumerator.Inspect(hwnd);
+            if (now is { IsCloaked: true })
+            {
+                var from = Desktops.IndexOfWindow(hwnd);
+                var here = _currentDesktop ??= Desktops.CurrentIndex();
+                if (from is int f && here is int h && f != h && Desktops.Move(hwnd, h))
+                {
+                    cameFrom = f;
+                    Thread.Sleep(120); // let the app notice it's visible and start drawing again
+                }
+            }
+        }
+        var r = WindowPlacer.Place(hwnd, target, state);
+        if (cameFrom != null) Thread.Sleep(150); // let it repaint at the new size before it's hidden again
+        return r;
+    }
+
+    private int? _currentDesktop;
 
     /// <summary>Some apps (Firefox, VS Code) move themselves after restoring their session. Put them back.</summary>
     private void Verify(List<Placed> placed, int passes, double delaySeconds)
@@ -875,7 +911,8 @@ public sealed class LayoutEngine
             {
                 if (!WindowPlacer.Exists(p.Hwnd) || WindowPlacer.IsAt(p.Hwnd, p.Target)) continue;
                 _log.Info($"  {p.App.Name}: moved itself to {WindowPlacer.GetVisibleBounds(p.Hwnd)}; putting it back");
-                WindowPlacer.Place(p.Hwnd, p.Target, TargetState.Normal);
+                PlaceVisibly(p.Hwnd, p.Target, TargetState.Normal, out var cameFrom);
+                if (cameFrom is int back) Desktops.Move(p.Hwnd, back);
                 fixedCount++;
             }
             if (fixedCount == 0) break;

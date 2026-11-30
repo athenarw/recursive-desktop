@@ -12,6 +12,8 @@ public static class ArrangePresets
     {
         new ArrangePreset("thirds", "Thirds", "Three equal columns, full height",
             new[] { (0.0, 0.0, T, 100.0), (T, 0.0, T, 100.0), (2 * T, 0.0, T, 100.0) }),
+        StackedThird(2, 3), StackedThird(1, 3), StackedThird(0, 3),
+        StackedThird(2, 4), StackedThird(1, 4), StackedThird(0, 4),
         new ArrangePreset("halves", "Halves", "Two equal columns, full height (Snap)",
             new[] { (0.0, 0.0, 50.0, 100.0), (50.0, 0.0, 50.0, 100.0) }),
         new ArrangePreset("two-thirds-left", "⅔ + ⅓", "Wide left, narrow right (Snap)",
@@ -31,6 +33,27 @@ public static class ArrangePresets
         new ArrangePreset("full", "Full", "Each window fills the usable area (stacked)",
             new[] { (0.0, 0.0, 100.0, 100.0) }),
     };
+
+    /// <summary>
+    /// Three equal columns where one column (0 = left, 1 = middle, 2 = right) is split into
+    /// <paramref name="rows"/> equal stacked windows. Slots are in reading order: column by column, top to bottom.
+    /// </summary>
+    private static ArrangePreset StackedThird(int column, int rows)
+    {
+        var slots = new List<(double X, double Y, double W, double H)>();
+        for (int c = 0; c < 3; c++)
+        {
+            if (c == column)
+                for (int r = 0; r < rows; r++) slots.Add((c * T, r * 100.0 / rows, T, 100.0 / rows));
+            else
+                slots.Add((c * T, 0.0, T, 100.0));
+        }
+        var where = column switch { 0 => "left", 1 => "middle", _ => "right" };
+        var frac = rows == 3 ? "⅓" : "¼";
+        return new ArrangePreset($"thirds-{rows}-{where}", $"Thirds, {rows} stacked {where}",
+            $"Three equal columns; the {where} one split into {rows} stacked windows, each {frac} high ({slots.Count} windows)",
+            slots);
+    }
 
     /// <summary>
     /// Put <paramref name="apps"/> (already in the order you want them filled) into the preset's slots on one

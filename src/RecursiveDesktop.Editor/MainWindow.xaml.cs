@@ -1827,7 +1827,7 @@ public partial class MainWindow : Window
         var frame = new SolidColorBrush(Color.FromRgb(0x80, 0x84, 0x90));
         foreach (var p in ArrangePresets.All)
         {
-            const double iw = 46, ih = 28, pad = 2;
+            const double iw = 96, ih = 56, pad = 3;
             var icon = new Canvas { Width = iw, Height = ih };
             icon.Children.Add(new Rectangle { Width = iw, Height = ih, Stroke = frame, StrokeThickness = 1, RadiusX = 3, RadiusY = 3 });
             foreach (var (x, y, w, h) in p.Slots)
@@ -1844,14 +1844,20 @@ public partial class MainWindow : Window
                 Canvas.SetTop(r, pad + (ih - 2 * pad) * y / 100 + 1);
                 icon.Children.Add(r);
             }
-            var content = new StackPanel();
+            var content = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
             content.Children.Add(icon);
-            content.Children.Add(new TextBlock { Text = p.Name, FontSize = 11, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 3, 0, 0) });
+            content.Children.Add(new TextBlock
+            {
+                Text = p.Name, FontSize = 11, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
+                MaxWidth = 116, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0),
+            });
             var btn = new Button
             {
                 Content = content,
-                Padding = new Thickness(6, 4, 6, 4),
-                Margin = new Thickness(0, 0, 6, 4),
+                Padding = new Thickness(6, 6, 6, 6),
+                Margin = new Thickness(0, 0, 0, 6),
+                HorizontalAlignment = HorizontalAlignment.Stretch,
+                HorizontalContentAlignment = HorizontalAlignment.Center,
                 ToolTip = $"{p.Description}\n" +
                           (p.Slots.Count == 1 ? "Every ticked program on this desktop fills the monitor." :
                            $"Fills {p.Slots.Count} windows with this desktop's ticked programs, in their current left-to-right order."),
