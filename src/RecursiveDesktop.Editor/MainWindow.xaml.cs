@@ -1726,8 +1726,8 @@ public partial class MainWindow : Window
 
     private static Color ColorFor(string id)
     {
-        uint hash = 2166136261;
-        foreach (var ch in id ?? "") hash = (hash ^ ch) * 16777619;
+        uint hash = 0x811C9DC5; // FNV-1a offset basis
+        foreach (var ch in id ?? "") hash = (hash ^ ch) * 0x01000193; // FNV-1a prime
         return Jewels[hash % (uint)Jewels.Length];
     }
 
