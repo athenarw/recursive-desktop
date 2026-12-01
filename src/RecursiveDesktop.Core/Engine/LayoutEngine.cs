@@ -81,12 +81,17 @@ public sealed class LayoutEngine
 
             var snapshot = WindowEnumerator.GetTopLevelWindows();
             var pending = new List<Pending>();
+            // Windows already spoken for by an earlier app in this stage. Two apps with the same rule
+            // (e.g. two "Windows PowerShell" terminals) must not both count one open window as theirs.
+            var reserved = new HashSet<IntPtr>();
             foreach (var app in stage)
             {
                 var p = new Pending(app);
-                var existing = Matches(app, snapshot).ToList();
+                var allExisting = Matches(app, snapshot).ToList();
+                var existing = allExisting.Where(w => !reserved.Contains(w.Handle)).ToList();
                 if (existing.Count > 0 && app.SkipLaunchIfRunning)
                 {
+                    foreach (var w in app.Match.Pick == PickMode.All ? existing : existing.Take(1)) reserved.Add(w.Handle);
                     _log.Info($"  {app.Name}: already open, placing the existing window");
                 }
                 else if (app.Launch.WaitOnly && !o.NoLaunch)
@@ -110,7 +115,7 @@ public sealed class LayoutEngine
                 else
                 {
                     if (IsSessionApp(app)) launchedSessionApps.Add(WindowMatcher.StripExe(app.Match.Process));
-                    foreach (var w in existing) p.Before.Add(w.Handle);
+                    foreach (var w in allExisting) p.Before.Add(w.Handle); // wait for a window that wasn't open before
                     bool low = (app.LaunchBelowNormal ?? s.LaunchBelowNormal) && !app.RequiresElevation;
                     var r = o.DryRun ? new LaunchResult(true, null, "would launch") : Launcher.Launch(app.Launch, low);
                     if (r.Ok)
@@ -574,7 +579,14 @@ public sealed class LayoutEngine
                           "--new-window C:\\path, --remote wsl+<distro> /path or --remote ssh-remote+<host> /path.");
                 break;
             default:
-                if (exe != null)
+                if (PackagedApp.LaunchFor(w.ProcessId, exe) is { } packaged)
+                {
+                    // Store (MSIX) apps can't be started from their exe; start them the way the Start menu does.
+                    app.Launch.Command = packaged.Command;
+                    app.Launch.Arguments = packaged.Arguments;
+                    notes.Add("Store app, started through its Start-menu entry.");
+                }
+                else if (exe != null)
                 {
                     app.Launch.Command = Shorten(exe);
                     if (exe.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase))

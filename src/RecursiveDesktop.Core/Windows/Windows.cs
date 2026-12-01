@@ -135,6 +135,38 @@ public static class WindowMatcher
     }
 }
 
+/// <summary>Launch details for Microsoft Store (MSIX) apps, whose exe under WindowsApps can't be started directly.</summary>
+public static class PackagedApp
+{
+    /// <summary>The app's AppUserModelID (e.g. "Claude_abc123!Claude"), or null if the process isn't a packaged app.</summary>
+    public static string? AppUserModelId(uint pid)
+    {
+        var h = NativeMethods.OpenProcess(NativeMethods.PROCESS_QUERY_LIMITED_INFORMATION, false, pid);
+        if (h == IntPtr.Zero) return null;
+        try
+        {
+            uint len = 0;
+            NativeMethods.GetApplicationUserModelId(h, ref len, null); // asks for the length
+            if (len == 0 || len > 1024) return null;
+            var sb = new StringBuilder((int)len);
+            return NativeMethods.GetApplicationUserModelId(h, ref len, sb) == 0 ? sb.ToString() : null;
+        }
+        catch { return null; }
+        finally { NativeMethods.CloseHandle(h); }
+    }
+
+    /// <summary>
+    /// For a window's process: (command, arguments) that start it the way the Start menu does, if it's a packaged
+    /// app ("explorer.exe shell:AppsFolder\&lt;id&gt;"); otherwise null.
+    /// </summary>
+    public static (string Command, string Arguments)? LaunchFor(uint pid, string? exePath)
+    {
+        if (exePath != null && !exePath.Contains(@"\WindowsApps\", StringComparison.OrdinalIgnoreCase)) return null;
+        var id = AppUserModelId(pid);
+        return id == null ? null : ("explorer.exe", $@"shell:AppsFolder\{id}");
+    }
+}
+
 public static class WindowCloser
 {
     /// <summary>

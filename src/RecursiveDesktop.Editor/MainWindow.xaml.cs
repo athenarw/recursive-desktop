@@ -50,6 +50,7 @@ public partial class MainWindow : Window
 
     private string _configPath;
     private bool _untitled;
+    private DateTime? _loadedWriteTime;
     private readonly Log _log;
     private readonly EditorPrefs _prefs = EditorPrefs.Load();
     private LayoutConfig _cfg = new();
@@ -116,9 +117,10 @@ public partial class MainWindow : Window
     {
         LayoutConfig cfg;
         _untitled = false;
+        _loadedWriteTime = null;
         if (System.IO.File.Exists(_configPath))
         {
-            try { cfg = ConfigStore.Load(_configPath); }
+            try { cfg = ConfigStore.Load(_configPath); _loadedWriteTime = System.IO.File.GetLastWriteTimeUtc(_configPath); }
             catch (Exception ex)
             {
                 MessageBox.Show(this, $"Couldn't read {_configPath}:\n\n{ex.Message}\n\nStarting with an empty layout; saving will overwrite the file.",
@@ -182,9 +184,22 @@ public partial class MainWindow : Window
             MessageBox.Show(this, "The layout has errors (see the log at the bottom). Save anyway?", "Save",
                 MessageBoxButton.YesNo, MessageBoxImage.Warning) != MessageBoxResult.Yes)
             return false;
+        // Someone (a scan from the command line, another editor, a text editor) changed the file since it was
+        // opened: saving now would silently throw those changes away.
+        if (_loadedWriteTime is DateTime loaded && System.IO.File.Exists(_configPath)
+            && System.IO.File.GetLastWriteTimeUtc(_configPath) > loaded.AddSeconds(1))
+        {
+            var answer = MessageBox.Show(this,
+                $"{System.IO.Path.GetFileName(_configPath)} was changed outside the editor since you opened it.\n\n" +
+                "Yes: overwrite it with what's in the editor (the other changes are lost; a .bak copy is kept).\n" +
+                "No: don't save. Use File > Reload from disk to see the other changes (yours here are lost).",
+                "Layout changed on disk", MessageBoxButton.YesNo, MessageBoxImage.Warning);
+            if (answer != MessageBoxResult.Yes) return false;
+        }
         try
         {
             ConfigStore.Save(_cfg, _configPath);
+            _loadedWriteTime = System.IO.File.GetLastWriteTimeUtc(_configPath);
             _prefs.Remember(_configPath);
             RebuildRecentMenu();
             SetDirty(false);
@@ -216,6 +231,7 @@ public partial class MainWindow : Window
         var previous = (_configPath, _untitled);
         _configPath = dlg.FileName;
         _untitled = false;
+        _loadedWriteTime = null; // the save dialog already asked about overwriting
         if (Save())
         {
             AppendLog($"Saved as {_configPath}. The logon task runs whichever file you give install-tasks.ps1 -Config.");
@@ -1227,13 +1243,20 @@ public partial class MainWindow : Window
         a.Match.Title = string.IsNullOrWhiteSpace(w.Title) ? null : LayoutEngine.TitlePattern(w.Title);
         if (string.IsNullOrWhiteSpace(a.Launch.Command))
         {
+            string? file = null;
             try
             {
                 using var p = System.Diagnostics.Process.GetProcessById((int)w.ProcessId);
-                var file = p.MainModule?.FileName;
-                if (!string.IsNullOrEmpty(file)) a.Launch.Command = LayoutEngine.Shorten(file);
+                file = p.MainModule?.FileName;
             }
-            catch { /* elevated or protected process: leave the command for the user */ }
+            catch { /* elevated or protected process */ }
+            if (PackagedApp.LaunchFor(w.ProcessId, file) is { } packaged)
+            {
+                // Store (MSIX) apps such as Claude can't be started from their exe.
+                a.Launch.Command = packaged.Command;
+                a.Launch.Arguments = packaged.Arguments;
+            }
+            else if (!string.IsNullOrEmpty(file)) a.Launch.Command = LayoutEngine.Shorten(file);
         }
         if (a.Name is "" or "New program") a.Name = string.IsNullOrWhiteSpace(w.Title) ? w.ProcessName : w.Title;
         AppendLog($"{a.Name}: matching process '{w.ProcessName}', title {a.Match.Title ?? "(any)"}.");
