@@ -717,7 +717,7 @@ public sealed class LayoutEngine
 
     public static string Shorten(string path)
     {
-        foreach (var v in new[] { "LOCALAPPDATA", "APPDATA", "USERPROFILE" })
+        foreach (var v in new[] { "PARTHENON_ROOT", "LOCALAPPDATA", "APPDATA", "USERPROFILE" })
         {
             var val = Environment.GetEnvironmentVariable(v);
             if (!string.IsNullOrEmpty(val) && path.StartsWith(val, StringComparison.OrdinalIgnoreCase))
