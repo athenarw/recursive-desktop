@@ -20,6 +20,7 @@ If you work across several virtual desktops (terminals on one, editors on anothe
 - **Lets you switch things off.** Untick a program or a whole desktop to leave it out of startup without deleting it.
   - The *Check* and *Uncheck* menus tick or untick everything with a given status, such as "not open" or "in place".
 - **Gets you back to a clean slate.** *Close extra windows* lists every open window that isn't part of startup and closes the ones you tick. It's a normal close, as if you'd clicked X, so apps can still ask you to save.
+- **Can start itself on a schedule (optional).** *Schedule* in the editor runs the full startup on weekdays, every day or chosen days at a time you set, through Windows Task Scheduler. It's off until you turn it on, and stores no passwords or tokens.
 - **Re-runs at any time.** *Apply* moves open windows back where they belong; *Run* does the whole startup without a reboot.
 - **Supports several layouts.** Keep one for work and one for home, and use *File → Save as / Open*.
 - **Runs without AI or a resident process.** It's a small .NET program, JSON layout files and two scheduled tasks. It does its job and exits.
@@ -98,6 +99,7 @@ recdesk scan      [--not-open keep|park|remove] [--dry-run]
 recdesk capture   [--only a,b] [--dry-run]
 recdesk snapshot  [--out folder]
 recdesk tidy      [--yes]                 lists windows that aren't part of startup; --yes closes them
+recdesk schedule  [--days weekdays|daily|mon,wed,fri] [--at 07:30] [--off]   optional daily start
 recdesk status | preview | windows | monitors | desktops | validate
 ```
 

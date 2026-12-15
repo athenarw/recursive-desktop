@@ -94,6 +94,7 @@ public partial class MainWindow : Window
         BuildBulkMenu(CheckMenu, check: true);
         BuildBulkMenu(UncheckMenu, check: false);
         BuildPresetButtons();
+        BuildScheduleMenu();
 
         SourceInitialized += (_, _) => EditorTheme.ApplyTitleBar(this);
         // Tunnels before an item's own handler, so a stale drag candidate never survives a new press.
@@ -1836,6 +1837,83 @@ public partial class MainWindow : Window
             RefreshStatus(quiet: true);
             if (SelectedApp is { } a) UpdateLiveText(a);
         }
+    }
+
+    // ================================================================ scheduled start (Windows Task Scheduler)
+
+    private MenuItem? _schedStatus, _schedOff, _schedWeekdays, _schedDaily, _schedCustom, _schedTime;
+
+    private void BuildScheduleMenu()
+    {
+        _schedStatus = new MenuItem { Header = "Not scheduled", IsEnabled = false };
+        _schedOff = new MenuItem { Header = "_Off", IsCheckable = true, ToolTip = "No automatic start (the default)" };
+        _schedWeekdays = new MenuItem { Header = "_Weekdays (Mon–Fri)", IsCheckable = true };
+        _schedDaily = new MenuItem { Header = "_Every day", IsCheckable = true };
+        _schedCustom = new MenuItem { Header = "_Choose days…", IsCheckable = true };
+        _schedTime = new MenuItem { Header = "Start _time: 07:30…" };
+
+        _schedOff.Click += (_, _) => ScheduleOff();
+        _schedWeekdays.Click += (_, _) => ScheduleSet(StartSchedule.Weekdays, null);
+        _schedDaily.Click += (_, _) => ScheduleSet(StartSchedule.EveryDay, null);
+        _schedCustom.Click += (_, _) => ScheduleDialogOpen();
+        _schedTime.Click += (_, _) => ScheduleDialogOpen();
+
+        ScheduleMenu.Items.Add(_schedStatus);
+        ScheduleMenu.Items.Add(new Separator());
+        ScheduleMenu.Items.Add(_schedOff);
+        ScheduleMenu.Items.Add(_schedWeekdays);
+        ScheduleMenu.Items.Add(_schedDaily);
+        ScheduleMenu.Items.Add(_schedCustom);
+        ScheduleMenu.Items.Add(new Separator());
+        ScheduleMenu.Items.Add(_schedTime);
+    }
+
+    /// <summary>Show the current schedule each time the menu opens (it lives in Task Scheduler, not the layout).</summary>
+    private void ScheduleMenu_SubmenuOpened(object sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(e.OriginalSource, ScheduleMenu)) return;
+        var s = StartSchedule.Get();
+        _schedStatus!.Header = s.Describe() + (s.Exists && s.Arguments != null && !s.Arguments.Contains(_configPath, StringComparison.OrdinalIgnoreCase)
+            ? "  (for a different layout)" : "");
+        _schedOff!.IsChecked = !s.Exists;
+        _schedWeekdays!.IsChecked = s.Exists && s.IsWeekdays;
+        _schedDaily!.IsChecked = s.Exists && s.IsEveryDay;
+        _schedCustom!.IsChecked = s.Exists && !s.IsWeekdays && !s.IsEveryDay;
+        _schedTime!.Header = $"Start _time: {s.Time:HH\\:mm}…";
+    }
+
+    private void ScheduleOff()
+    {
+        var (ok, message) = StartSchedule.Remove();
+        SetStatus(message);
+        if (!ok) MessageBox.Show(this, message, "Schedule", MessageBoxButton.OK, MessageBoxImage.Warning);
+    }
+
+    private void ScheduleDialogOpen()
+    {
+        var s = StartSchedule.Get();
+        var days = s.Exists && s.Days.Count > 0 ? s.Days : StartSchedule.Weekdays;
+        var dlg = new ScheduleDialog(days, s.Time, System.IO.Path.GetFileName(_configPath)) { Owner = this };
+        if (dlg.ShowDialog() == true) ScheduleSet(dlg.Days, dlg.Time);
+    }
+
+    /// <summary>Create or replace the scheduled start for this layout. Time null = keep the current one (07:30 if none).</summary>
+    private void ScheduleSet(IReadOnlyCollection<DayOfWeek> days, TimeOnly? time)
+    {
+        if (!EnsureSaved() || _untitled) { SetStatus("Save the layout first; the schedule runs the saved file."); return; }
+        var cli = EngineRunner.FindCli();
+        var exe = cli == null ? null : System.IO.Path.Combine(System.IO.Path.GetDirectoryName(cli)!, "recdeskw.exe");
+        if (exe == null || !System.IO.File.Exists(exe))
+        {
+            MessageBox.Show(this, "Couldn't find recdeskw.exe. Build with scripts\\build.ps1 and run the editor from the dist folder.",
+                "Schedule", MessageBoxButton.OK, MessageBoxImage.Warning);
+            return;
+        }
+        var when = time ?? StartSchedule.Get().Time;
+        var (ok, message) = StartSchedule.Set(days, when, exe, _configPath, SelectedProfile);
+        SetStatus(message);
+        AppendLog(message);
+        if (!ok) MessageBox.Show(this, message, "Schedule", MessageBoxButton.OK, MessageBoxImage.Warning);
     }
 
     // ================================================================ arrangement presets

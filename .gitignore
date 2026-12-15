@@ -13,8 +13,9 @@ dist/
 # Your own layouts, logs and window snapshots: they contain window titles, folder paths,
 # user and host names. Keep them out of the public repo. (layouts/example.json is the public sample.)
 layouts-private/
-# The old location of the personal layout, from before layouts-private/ existed.
-config/
+# The old location of the personal layout, from before layouts-private/ existed. Anchored to the repo root:
+# a bare "config/" also matched src/RecursiveDesktop.Core/Config/ (Windows ignores case) and hid the source.
+/config/
 
 # Developer notes: kept on this computer only
 private/

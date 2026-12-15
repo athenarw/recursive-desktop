@@ -6,7 +6,7 @@
     <LangVersion>latest</LangVersion>
     <InvariantGlobalization>true</InvariantGlobalization>
     <SatelliteResourceLanguages>en</SatelliteResourceLanguages>
-    <Version>0.1.0</Version>
+    <Version>0.2.0</Version>
     <Authors>athenarw</Authors>
     <Product>RecursiveDesktop</Product>
     <!-- CA1416 is noise here: everything is Windows-only by design. -->

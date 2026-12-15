@@ -7,11 +7,16 @@
 $ErrorActionPreference = 'Stop'
 $taskPath = '\RecursiveDesktop\'
 
-foreach ($name in 'Logon', 'ElevatedApply') {
+foreach ($name in 'Logon', 'ElevatedApply', 'Scheduled') {
     if (Get-ScheduledTask -TaskPath $taskPath -TaskName $name -ErrorAction SilentlyContinue) {
         Unregister-ScheduledTask -TaskPath $taskPath -TaskName $name -Confirm:$false
         Write-Host "Removed $taskPath$name"
     }
+}
+# The scheduled start (Schedule menu) may live in the root folder instead.
+if (Get-ScheduledTask -TaskPath '\' -TaskName 'RecursiveDesktop Scheduled' -ErrorAction SilentlyContinue) {
+    Unregister-ScheduledTask -TaskPath '\' -TaskName 'RecursiveDesktop Scheduled' -Confirm:$false
+    Write-Host "Removed \RecursiveDesktop Scheduled"
 }
 
 $secureDir = Join-Path $env:ProgramFiles 'RecursiveDesktop'

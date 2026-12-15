@@ -60,6 +60,8 @@
                 <Separator />
                 <MenuItem Header="E_xit" Click="Exit_Click" />
             </MenuItem>
+            <MenuItem x:Name="ScheduleMenu" Header="Sc_hedule" SubmenuOpened="ScheduleMenu_SubmenuOpened"
+                      ToolTip="Optionally run the full startup automatically at a set time (off unless you turn it on)" />
             <MenuItem x:Name="CheckMenu" Header="_Check" ToolTip="Tick every program with a given status" />
             <MenuItem x:Name="UncheckMenu" Header="_Uncheck" ToolTip="Untick every program with a given status" />
             <MenuItem Header="_View">

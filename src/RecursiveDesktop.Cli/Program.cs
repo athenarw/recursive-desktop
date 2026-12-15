@@ -25,6 +25,11 @@ internal static class Program
           monitors   List monitors with the names the config can use.
           desktops   List virtual desktops and which backend is in use.
           validate   Check the config for mistakes.
+          schedule   Show or set the optional daily start (Windows Task Scheduler). Off unless you set it:
+                       recdesk schedule --days weekdays --at 07:30
+                       recdesk schedule --days daily --at 07:30
+                       recdesk schedule --days mon,wed,fri --at 08:00
+                       recdesk schedule --off
           help       Show this text.
 
         Options
@@ -41,6 +46,9 @@ internal static class Program
                                (untick and move to the editor's "Not open" folder) or remove.
           --out <folder>       snapshot: where to write the file.
           --yes                tidy: actually close the windows (without it, tidy only lists them).
+          --days <days>        schedule: weekdays, daily, or day names like mon,tue,fri.
+          --at <HH:mm>         schedule: start time, 24-hour (default 07:30, or the current one).
+          --off                schedule: turn the scheduled start off.
           --verbose            Show debug output.
 
         recdeskw.exe is the same program without a console window, for shortcuts and Task Scheduler.
@@ -62,6 +70,7 @@ internal static class Program
         if (a.Command == "monitors") { foreach (var m in Monitors.GetAll()) Console.WriteLine(m.Describe()); return 0; }
 
         var configPath = ConfigLocator.Find(a.Config);
+        if (a.Command == "schedule") return Schedule(a, configPath);
         LayoutConfig cfg;
         try
         {
@@ -181,6 +190,34 @@ internal static class Program
         return 0;
     }
 
+    private static int Schedule(Args a, string configPath)
+    {
+        var current = StartSchedule.Get();
+        if (a.Off)
+        {
+            var (ok, message) = StartSchedule.Remove();
+            Console.WriteLine(message);
+            return ok ? 0 : 1;
+        }
+        if (a.Days == null && a.At == null)
+        {
+            Console.WriteLine(current.Describe());
+            if (current.Exists) Console.WriteLine($"  task: {current.TaskName}\n  runs: {current.Command} {current.Arguments}");
+            return 0;
+        }
+
+        var days = a.Days != null ? StartSchedule.ParseDays(a.Days)
+                 : current.Exists && current.Days.Count > 0 ? current.Days.ToArray() : StartSchedule.Weekdays;
+        if (days == null) { Console.Error.WriteLine($"--days '{a.Days}' isn't understood. Use weekdays, daily, or names like mon,wed,fri."); return 2; }
+        var time = a.At != null ? StartSchedule.ParseTime(a.At) : current.Exists ? current.Time : new TimeOnly(7, 30);
+        if (time == null) { Console.Error.WriteLine($"--at '{a.At}' isn't a 24-hour time like 07:30."); return 2; }
+
+        var exe = Path.Combine(AppContext.BaseDirectory, "recdeskw.exe");
+        var (done, msg) = StartSchedule.Set(days, time.Value, exe, configPath, a.Profile);
+        Console.WriteLine(msg);
+        return done ? 0 : 1;
+    }
+
     private static int Status(LayoutConfig cfg, Log log, RunOptions o)
     {
         var rows = new LayoutEngine(cfg, log).Status(o);
@@ -255,6 +292,9 @@ internal sealed class Args
     public double Wait { get; private set; }
     public string? Out { get; private set; }
     public bool Yes { get; private set; }
+    public string? Days { get; private set; }
+    public string? At { get; private set; }
+    public bool Off { get; private set; }
     public NotOpenPolicy NotOpen { get; private set; } = NotOpenPolicy.Keep;
 
     public static Args Parse(string[] argv)
@@ -280,6 +320,9 @@ internal sealed class Args
                 case "--all": a.All = true; break;
                 case "--out": a.Out = Next(); break;
                 case "--yes": case "-y": a.Yes = true; break;
+                case "--days": a.Days = Next(); break;
+                case "--at": a.At = Next(); break;
+                case "--off": a.Off = true; break;
                 case "--not-open":
                     a.NotOpen = Next().ToLowerInvariant() switch
                     {
