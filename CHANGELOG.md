@@ -2,6 +2,14 @@
 
 Newest first.
 
+## Unreleased
+
+- **Fix: the admin helper was invisible to normal runs.** `install-tasks.ps1` registers `\RecursiveDesktop\ElevatedApply`
+  from an admin window, and Windows could then hide it from your normal account. Recursive Desktop runs with normal
+  rights, so it couldn't find the helper and kept warning that Task Manager "can't be moved from a normal process".
+  The script now gives your account read and run permission on that one task (not permission to change it).
+  Re-run `install-tasks.ps1` from an admin PowerShell to apply it.
+
 ## 0.2.0 (2026-12-15)
 
 - **Scheduled start (new, optional).** The editor's *Schedule* menu and `recdesk schedule` can run the full startup

@@ -13,6 +13,9 @@
         It only runs "apply --elevated-only": it never launches programs, never writes files,
         and never runs the external virtual-desktop tool.
 
+        Your normal account is given read + run permission on this task (not write), because a task created
+        from an admin window can otherwise be invisible to recdesk.exe, which runs with normal rights.
+
         Because it runs with admin rights, it runs a copy of recdeskw.exe in
         C:\Program Files\RecursiveDesktop, which only admins can change. (Running the copy in dist\,
         which any program you run can overwrite, would let malware get admin rights silently.)
@@ -82,6 +85,28 @@ if ($NoElevatedHelper) {
         -Principal $principal2 -Settings $settings -Force `
         -Description 'Places windows that run as admin, e.g. Task Manager (Recursive Desktop). Started by recdesk.exe; never launches programs.' | Out-Null
     Write-Host "Registered ${taskPath}ElevatedApply  (runs $secureExe)" -ForegroundColor Green
+
+    # A task registered from an admin window can be invisible to your normal (non-admin) account, so recdesk.exe,
+    # which runs with normal rights, can't find or start it. Give your account read + run on this one task.
+    # Not write: changing the task would mean choosing what runs with admin rights.
+    try {
+        $sid = ([Security.Principal.NTAccount]$user).Translate([Security.Principal.SecurityIdentifier]).Value
+        $svc = New-Object -ComObject Schedule.Service
+        $svc.Connect()
+        $folder = $svc.GetFolder($taskPath.TrimEnd('\'))
+        $task = $folder.GetTask('ElevatedApply')
+        $sddl = $task.GetSecurityDescriptor(4)          # 4 = the DACL (who may do what)
+        $ace = "(A;;GRGX;;;$sid)"                       # allow: generic read + generic execute
+        if ($sddl -notlike "*$ace*") { $task.SetSecurityDescriptor($sddl + $ace, 0) }
+        # the folder too, read only, in case Windows checks it before the task (read doesn't allow adding tasks)
+        $fsddl = $folder.GetSecurityDescriptor(4)
+        $face = "(A;;GR;;;$sid)"
+        if ($fsddl -notlike "*$face*") { $folder.SetSecurityDescriptor($fsddl + $face, 0) }
+        Write-Host "Allowed $user to see and start ${taskPath}ElevatedApply (not change it)" -ForegroundColor Green
+    } catch {
+        Write-Warning ("Couldn't give $user permission to start ${taskPath}ElevatedApply: $($_.Exception.Message). " +
+            "Recursive Desktop will keep warning that Task Manager can't be moved. Re-run this script from an admin PowerShell.")
+    }
 }
 
 Write-Host ""
