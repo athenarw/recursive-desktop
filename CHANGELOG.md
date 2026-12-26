@@ -4,6 +4,13 @@ Newest first.
 
 ## Unreleased
 
+- **Arrangements across monitors.** With more than one monitor, the *Arrange* list starts with *One per monitor*
+  (maximized), *Halves on each*, *Stretched across all* and *Thirds across all*. Picking *All monitors* (in the list, or
+  by clicking outside the monitors in the picture) makes every other layout treat them as one screen. The *All monitors*
+  button under *Position* stretches just the selected program. Layout files can now have `"monitor": "All monitors"`;
+  older versions don't know it and put those windows on the primary monitor.
+- **Rounder, roomier editor.** Rounded buttons, fields, program boxes and monitors, wider gaps between buttons, and
+  toolbar buttons that look like buttons.
 - **Arrange one monitor at a time.** Click a monitor in the picture, or any program on it, and it gets an orange
   outline; the *Arrange* buttons then move only that monitor's programs. This changes behaviour: the *Auto* choice,
   which picked the monitor with the most programs, is gone, and arranging an empty monitor no longer takes programs

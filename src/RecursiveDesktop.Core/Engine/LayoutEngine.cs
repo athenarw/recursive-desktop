@@ -270,6 +270,9 @@ public sealed class LayoutEngine
         if (!w.IsMinimized)
         {
             var mon = Monitors.FromWindow(w.Handle, _monitors);
+            // A window stretched over several monitors stays that way in the layout.
+            if (!w.IsMaximized && Monitors.ForRect(WindowPlacer.GetVisibleBounds(w.Handle), place.Monitor, _monitors) is var span && Monitors.IsAll(span.Key))
+                mon = span;
             var monSpec = Monitors.SpecFor(mon, place.Monitor);
             if (!monSpec.Equals(place.Monitor, StringComparison.OrdinalIgnoreCase))
             {
@@ -752,9 +755,9 @@ public sealed class LayoutEngine
             var target = Target(app, out _);
             int? wantDesk = Desktops.Resolve(app.Place.Desktop, _cfg);
 
-            bool rectOk = app.Place.State switch
+            bool rectOk = StateOn(app, target.monitor) switch
             {
-                TargetState.Maximized => w.IsMaximized && mon.Key == Target(app, out _).monitor.Key,
+                TargetState.Maximized => w.IsMaximized && mon.Key == target.monitor.Key,
                 TargetState.Minimized => w.IsMinimized,
                 _ => !w.IsMinimized && !w.IsMaximized && WindowPlacer.IsAt(w.Handle, target.rect),
             };
@@ -832,8 +835,13 @@ public sealed class LayoutEngine
         var mon = Monitors.Resolve(app.Place.Monitor, _monitors);
         monitorMissing = mon == null;
         mon ??= Monitors.Primary(_monitors);
-        return (mon, WindowPlacer.ToPixels(app.Place.Rect, mon));
+        bool stretched = StateOn(app, mon) != app.Place.State;
+        return (mon, stretched ? mon.WorkArea : WindowPlacer.ToPixels(app.Place.Rect, mon));
     }
+
+    /// <summary>Windows can only maximize on one monitor, so "maximized" on all of them means sized to fill them.</summary>
+    private static TargetState StateOn(AppEntry app, MonitorInfo mon) =>
+        app.Place.State == TargetState.Maximized && Monitors.IsAll(mon.Key) ? TargetState.Normal : app.Place.State;
 
     private void PlaceApp(AppEntry app, List<WindowInfo> windows, List<Placed> placed, List<AppEntry> deferred)
     {
@@ -854,7 +862,7 @@ public sealed class LayoutEngine
                 continue;
             }
 
-            var r = PlaceVisibly(w.Handle, target, app.Place.State, out int? cameFrom);
+            var r = PlaceVisibly(w.Handle, target, StateOn(app, mon), out int? cameFrom);
             if (r.AccessDenied)
             {
                 _log.Info($"  {app.Name}: {r.Detail}");
@@ -914,7 +922,7 @@ public sealed class LayoutEngine
     /// <summary>Some apps (Firefox, VS Code) move themselves after restoring their session. Put them back.</summary>
     private void Verify(List<Placed> placed, int passes, double delaySeconds)
     {
-        var normal = placed.Where(p => p.App.Place.State == TargetState.Normal).ToList();
+        var normal = placed.Where(p => StateOn(p.App, Target(p.App, out _).monitor) == TargetState.Normal).ToList();
         for (int pass = 0; pass < passes && normal.Count > 0; pass++)
         {
             Thread.Sleep(TimeSpan.FromSeconds(Math.Max(0.2, delaySeconds)));

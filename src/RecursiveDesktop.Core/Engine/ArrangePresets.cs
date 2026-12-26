@@ -59,9 +59,11 @@ public static class ArrangePresets
     /// <summary>
     /// Put <paramref name="apps"/> (already in the order you want them filled) into the preset's slots on one
     /// monitor. With "Full" every app gets the whole area; otherwise extra apps beyond the slots are left alone.
+    /// On <see cref="Monitors.Combined"/>, a slot that lies within one of <paramref name="monitors"/> is stored on that
+    /// monitor, so it can still be arranged there later; only slots that cross monitors are stored as "All monitors".
     /// Returns the apps that were moved.
     /// </summary>
-    public static List<AppEntry> Apply(ArrangePreset preset, IReadOnlyList<AppEntry> apps, MonitorInfo monitor)
+    public static List<AppEntry> Apply(ArrangePreset preset, IReadOnlyList<AppEntry> apps, MonitorInfo monitor, IReadOnlyList<MonitorInfo> monitors)
     {
         var moved = new List<AppEntry>();
         bool fill = preset.Slots.Count == 1;
@@ -69,14 +71,53 @@ public static class ArrangePresets
         {
             var (x, y, w, h) = preset.Slots[fill ? 0 : i];
             var a = apps[i];
-            a.Place.Monitor = Monitors.SpecFor(monitor, a.Place.Monitor);
-            a.Place.Rect.X = Math.Round(x, 4);
-            a.Place.Rect.Y = Math.Round(y, 4);
-            a.Place.Rect.W = Math.Round(w, 4);
-            a.Place.Rect.H = Math.Round(h, 4);
-            a.Place.State = TargetState.Normal;
+            var mon = monitor;
+            if (Monitors.IsAll(monitor.Key))
+            {
+                var px = WindowPlacer.ToPixels(new PercentRect { X = x, Y = y, W = w, H = h }, monitor);
+                if (Monitors.Containing(px, monitors) is { } home)
+                {
+                    var pct = WindowPlacer.ToPercent(px, home);
+                    (x, y, w, h) = (pct.X, pct.Y, pct.W, pct.H);
+                    mon = home;
+                }
+            }
+            Put(a, mon, x, y, w, h, TargetState.Normal);
             moved.Add(a);
         }
         return moved;
+    }
+
+    /// <summary>
+    /// Use the preset on every monitor at once, filling the monitors in order. With "Full", the apps are shared out
+    /// evenly and maximized; otherwise extra apps beyond the slots are left alone. Returns the apps that were moved.
+    /// </summary>
+    public static List<AppEntry> ApplyToEach(ArrangePreset preset, IReadOnlyList<AppEntry> apps, IReadOnlyList<MonitorInfo> monitors)
+    {
+        var moved = new List<AppEntry>();
+        int per = preset.Slots.Count;
+        for (int i = 0; i < apps.Count && monitors.Count > 0; i++)
+        {
+            if (per == 1)
+                Put(apps[i], monitors[i * monitors.Count / Math.Max(apps.Count, monitors.Count)], 0, 0, 100, 100, TargetState.Maximized);
+            else if (i < per * monitors.Count)
+            {
+                var (x, y, w, h) = preset.Slots[i % per];
+                Put(apps[i], monitors[i / per], x, y, w, h, TargetState.Normal);
+            }
+            else break;
+            moved.Add(apps[i]);
+        }
+        return moved;
+    }
+
+    private static void Put(AppEntry a, MonitorInfo mon, double x, double y, double w, double h, TargetState state)
+    {
+        a.Place.Monitor = Monitors.SpecFor(mon, a.Place.Monitor);
+        a.Place.Rect.X = Math.Round(x, 4);
+        a.Place.Rect.Y = Math.Round(y, 4);
+        a.Place.Rect.W = Math.Round(w, 4);
+        a.Place.Rect.H = Math.Round(h, 4);
+        a.Place.State = state;
     }
 }

@@ -17,6 +17,42 @@ public sealed record MonitorInfo(string DeviceName, string FriendlyName, string 
 
 public static class Monitors
 {
+    /// <summary>Config value (and name) for every monitor treated as one big screen.</summary>
+    public const string AllKey = "All monitors";
+
+    public static bool IsAll(string? spec) => AllKey.Equals(spec?.Trim(), StringComparison.OrdinalIgnoreCase);
+
+    /// <summary>
+    /// All monitors as one screen. Side by side, it's the full width and the height they all share, so nothing ends
+    /// up off the edge of a shorter monitor; stacked, the same the other way round. Monitors that line up neither way
+    /// give the rectangle around all of them. With a single monitor, it's just that monitor.
+    /// </summary>
+    public static MonitorInfo Combined(IReadOnlyList<MonitorInfo> all)
+    {
+        if (all.Count < 2) return Primary(all);
+        var wa = all.Select(m => m.WorkArea).ToList();
+        int left = wa.Min(r => r.Left), top = wa.Min(r => r.Top), right = wa.Max(r => r.Right), bottom = wa.Max(r => r.Bottom);
+        int sharedTop = wa.Max(r => r.Top), sharedBottom = wa.Min(r => r.Bottom);
+        int sharedLeft = wa.Max(r => r.Left), sharedRight = wa.Min(r => r.Right);
+        var area = sharedBottom - sharedTop >= wa.Min(r => r.Height) / 2 ? new RECT(left, sharedTop, right, sharedBottom)
+            : sharedRight - sharedLeft >= wa.Min(r => r.Width) / 2 ? new RECT(sharedLeft, top, sharedRight, bottom)
+            : new RECT(left, top, right, bottom);
+        return new MonitorInfo("", AllKey, AllKey, 0, false, area, area, Primary(all).Dpi);
+    }
+
+    /// <summary>The monitor a rectangle lies within (give or take a few pixels), or null if it crosses monitors.</summary>
+    public static MonitorInfo? Containing(RECT r, IReadOnlyList<MonitorInfo> all, int tolerance = 8) =>
+        all.FirstOrDefault(m => r.Left >= m.Bounds.Left - tolerance && r.Top >= m.Bounds.Top - tolerance
+                                && r.Right <= m.Bounds.Right + tolerance && r.Bottom <= m.Bounds.Bottom + tolerance);
+
+    /// <summary>The monitor under the middle of a rectangle.</summary>
+    public static MonitorInfo AtCentre(RECT r, IReadOnlyList<MonitorInfo> all) =>
+        FromPoint(r.Left + r.Width / 2, r.Top + r.Height / 2, all);
+
+    /// <summary>What a moved window belongs to: still "All monitors" if it was and it crosses monitors, else the one at its centre.</summary>
+    public static MonitorInfo ForRect(RECT r, string? previousSpec, IReadOnlyList<MonitorInfo> all) =>
+        all.Count > 1 && IsAll(previousSpec) && Containing(r, all) == null ? Combined(all) : AtCentre(r, all);
+
     public static IReadOnlyList<MonitorInfo> GetAll()
     {
         var raw = new List<(string Device, RECT Bounds, RECT Work, bool Primary, int Dpi)>();
@@ -61,6 +97,7 @@ public static class Monitors
         if (string.IsNullOrWhiteSpace(spec) || spec.Trim().Equals("primary", StringComparison.OrdinalIgnoreCase))
             return Primary(all);
         spec = spec.Trim();
+        if (IsAll(spec)) return Combined(all);
         if (int.TryParse(spec, out var idx)) return all.FirstOrDefault(m => m.Index == idx);
         return all.FirstOrDefault(m => m.Key.Equals(spec, StringComparison.OrdinalIgnoreCase))
                ?? all.FirstOrDefault(m => m.DeviceName.Equals(spec, StringComparison.OrdinalIgnoreCase))

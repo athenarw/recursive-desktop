@@ -1,6 +1,7 @@
 using System.IO;
 using System.Text.Json;
 using System.Windows;
+using System.Windows.Controls;
 using System.Windows.Interop;
 using Microsoft.Win32;
 using RecursiveDesktop.Core.Interop;
@@ -69,7 +70,19 @@ internal static class EditorTheme
             _ => ThemeMode.Dark,
         };
 #pragma warning restore WPF0001
+        KeepTickBoxesSquare();
         foreach (Window w in Application.Current.Windows) ApplyTitleBar(w);
+    }
+
+    /// <summary>App.xaml rounds every control; at that radius a small tick box would look like a radio button.</summary>
+    private static void KeepTickBoxesSquare()
+    {
+        var res = Application.Current.Resources;
+        res.Remove(typeof(CheckBox)); // ours from last time, so the lookup below finds the theme's
+        if (res[typeof(CheckBox)] is not Style fluent) return;
+        var style = new Style(typeof(CheckBox), fluent);
+        style.Setters.Add(new Setter(Border.CornerRadiusProperty, new CornerRadius(5)));
+        res[typeof(CheckBox)] = style;
     }
 
     /// <summary>Call from a window's SourceInitialized so its title bar matches.</summary>

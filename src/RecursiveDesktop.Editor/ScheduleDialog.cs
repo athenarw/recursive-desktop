@@ -42,7 +42,7 @@ internal sealed class ScheduleDialog : Window
         root.Children.Add(dayRow);
 
         var quick = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(0, 0, 0, 12) };
-        var weekdays = new Button { Content = "Weekdays", Margin = new Thickness(0, 0, 6, 0) };
+        var weekdays = new Button { Content = "Weekdays", Margin = new Thickness(0, 0, 8, 0) };
         var every = new Button { Content = "Every day" };
         weekdays.Click += (_, _) => { foreach (var (d, cb) in _boxes) cb.IsChecked = StartSchedule.Weekdays.Contains(d); };
         every.Click += (_, _) => { foreach (var cb in _boxes.Values) cb.IsChecked = true; };

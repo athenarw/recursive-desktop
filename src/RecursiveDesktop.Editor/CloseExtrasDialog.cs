@@ -38,7 +38,7 @@ internal sealed class CloseExtrasDialog : Window
 
         var buttons = new DockPanel { Margin = new Thickness(0, 12, 0, 0) };
         DockPanel.SetDock(buttons, Dock.Bottom);
-        var all = new Button { Content = "Tick all", Margin = new Thickness(0, 0, 6, 0), MinWidth = 80 };
+        var all = new Button { Content = "Tick all", Margin = new Thickness(0, 0, 8, 0), MinWidth = 80 };
         var none = new Button { Content = "Untick all", MinWidth = 80 };
         all.Click += (_, _) => { foreach (var r in _rows) r.Box.IsChecked = true; };
         none.Click += (_, _) => { foreach (var r in _rows) r.Box.IsChecked = false; };

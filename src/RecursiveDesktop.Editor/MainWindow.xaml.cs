@@ -714,7 +714,7 @@ public partial class MainWindow : Window
     /// <summary>Header wrapper: a Border we can highlight, with a tooltip built when it opens (so it's never stale).</summary>
     private static Border MakeHeader(UIElement content, Func<string> tip)
     {
-        var border = new Border { Child = content, Padding = new Thickness(3, 1, 6, 1), CornerRadius = new CornerRadius(3), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Background = Brushes.Transparent };
+        var border = new Border { Child = content, Padding = new Thickness(5, 2, 8, 2), CornerRadius = new CornerRadius(6), BorderThickness = new Thickness(1), BorderBrush = Brushes.Transparent, Background = Brushes.Transparent };
         border.ToolTip = "";
         border.ToolTipOpening += (_, _) => border.ToolTip = tip();
         ToolTipService.SetInitialShowDelay(border, 350);
@@ -1059,7 +1059,7 @@ public partial class MainWindow : Window
                     }
                     if (!MonitorCombo.IsKeyboardFocusWithin)
                     {
-                        MonitorCombo.ItemsSource = new[] { "primary" }.Concat(_monitors.Select(m => m.Key)).ToList();
+                        MonitorCombo.ItemsSource = new[] { "primary" }.Concat(MonitorChoices()).ToList();
                         MonitorCombo.Text = a.Place.Monitor;
                     }
                     UpdatePixelPanel();
@@ -1205,8 +1205,9 @@ public partial class MainWindow : Window
         var current = TargetRect(a, MonitorFor(a, out _));
         if (current.Left == l && current.Top == t && current.Width == w && current.Height == h) return;
 
-        var mon = Monitors.FromPoint(l + w / 2, t + h / 2, _monitors);
-        var pct = WindowPlacer.ToPercent(RECT.FromXYWH(l, t, w, h), mon);
+        var rect = RECT.FromXYWH(l, t, w, h);
+        var mon = Monitors.ForRect(rect, a.Place.Monitor, _monitors);
+        var pct = WindowPlacer.ToPercent(rect, mon);
         a.Place.Monitor = Monitors.SpecFor(mon, a.Place.Monitor);
         a.Place.Rect.X = pct.X; a.Place.Rect.Y = pct.Y; a.Place.Rect.W = pct.W; a.Place.Rect.H = pct.H;
         a.Place.State = TargetState.Normal;
@@ -1219,6 +1220,16 @@ public partial class MainWindow : Window
         var v = tag.Split(',').Select(s => double.Parse(s, CultureInfo.InvariantCulture)).ToArray();
         a.Place.Rect.X = v[0]; a.Place.Rect.Y = v[1]; a.Place.Rect.W = v[2]; a.Place.Rect.H = v[3];
         a.Place.State = TargetState.Normal;
+    }
+
+    /// <summary>Stretch the selected program over every monitor.</summary>
+    private void AllMonitors_Click(object sender, RoutedEventArgs e)
+    {
+        if (SelectedApp is not { } a) return;
+        a.Place.Monitor = Monitors.AllKey;
+        a.Place.Rect.X = 0; a.Place.Rect.Y = 0; a.Place.Rect.W = 100; a.Place.Rect.H = 100;
+        a.Place.State = TargetState.Normal;
+        MonitorCombo.Text = a.Place.Monitor;
     }
 
     private void BrowseCommand_Click(object sender, RoutedEventArgs e)
@@ -1513,13 +1524,13 @@ public partial class MainWindow : Window
         UpdateTargetFrame();
     }
 
-    /// <summary>Clicking a monitor's background makes it the one the Arrange buttons use.</summary>
+    /// <summary>Clicking a monitor's background makes it the one the Arrange buttons use; clicking outside them picks all.</summary>
     private void LayoutCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         if (_scale <= 0) return;
         var p = e.GetPosition(LayoutCanvas);
         int x = (int)Math.Floor((p.X - _offX) / _scale), y = (int)Math.Floor((p.Y - _offY) / _scale);
-        if (_monitors.FirstOrDefault(m => m.Bounds.Contains(x, y)) is { } hit) SetArrangeTarget(hit);
+        SetArrangeTarget(_monitors.FirstOrDefault(m => m.Bounds.Contains(x, y)) ?? Monitors.Combined(_monitors));
     }
 
     /// <summary>An outline just outside the monitor, above its windows, so a maximized window can't hide it.</summary>
@@ -1532,6 +1543,7 @@ public partial class MainWindow : Window
             Height = m.Bounds.Height * _scale + 2 * gap,
             Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0x7A, 0x1A)),
             StrokeThickness = gap,
+            RadiusX = 9, RadiusY = 9,
             IsHitTestVisible = false,
             Visibility = Visibility.Collapsed,
         };
@@ -1551,6 +1563,7 @@ public partial class MainWindow : Window
             Fill = new SolidColorBrush(fill),
             Stroke = new SolidColorBrush(stroke),
             StrokeThickness = thickness,
+            RadiusX = 6, RadiusY = 6,
             IsHitTestVisible = false,
         };
         Canvas.SetLeft(rect, CX(r.Left));
@@ -1724,8 +1737,9 @@ public partial class MainWindow : Window
         {
             double l = (Canvas.GetLeft(box) - _offX) / _scale, t = (Canvas.GetTop(box) - _offY) / _scale;
             double w = box.Width / _scale, h = box.Height / _scale;
-            var mon = Monitors.FromPoint((int)(l + w / 2), (int)(t + h / 2), _monitors);
-            var pct = WindowPlacer.ToPercent(RECT.FromXYWH((int)Math.Round(l), (int)Math.Round(t), (int)Math.Round(w), (int)Math.Round(h)), mon);
+            var rect = RECT.FromXYWH((int)Math.Round(l), (int)Math.Round(t), (int)Math.Round(w), (int)Math.Round(h));
+            var mon = Monitors.ForRect(rect, app.Place.Monitor, _monitors);
+            var pct = WindowPlacer.ToPercent(rect, mon);
 
             bool snap = !Keyboard.IsKeyDown(Key.LeftShift) && !Keyboard.IsKeyDown(Key.RightShift);
             static double Snap(double v) => Math.Round(v * 2, MidpointRounding.AwayFromZero) / 2;
@@ -1954,56 +1968,104 @@ public partial class MainWindow : Window
 
     private List<(AppEntry App, string Monitor, double X, double Y, double W, double H, TargetState State)>? _undoArrange;
 
-    /// <summary>One button per preset, each with a small picture of its layout.</summary>
+    private static readonly (double X, double Y, double W, double H)[] OneScreen = { (0, 0, 100, 100) };
+    private static readonly (double X, double Y, double W, double H)[] TwoScreens = { (0, 14, 49, 72), (51, 14, 49, 72) };
+
+    /// <summary>One button per preset, each with a small picture of its layout, and a few that use every monitor.</summary>
     private void BuildPresetButtons()
+    {
+        ArrangePreset Named(string id) => ArrangePresets.All.First(p => p.Id == id);
+        ArrangePreset full = Named("full"), halves = Named("halves"), thirds = Named("thirds");
+
+        AcrossPanel.Children.Add(PresetButton("One per monitor", TwoScreens, OnEach(full),
+            "Maximize this desktop's ticked programs, shared out evenly over the monitors from left to right.\nWith more programs than monitors, some share a monitor, one behind the other.",
+            () => ArrangeOnEach(full, "One per monitor")));
+        AcrossPanel.Children.Add(PresetButton("Halves on each", TwoScreens, OnEach(halves),
+            "Two programs side by side on every monitor, filled from left to right.",
+            () => ArrangeOnEach(halves, "Halves on each")));
+        AcrossPanel.Children.Add(PresetButton("Stretched across all", TwoScreens, Across(full),
+            "Every ticked program on this desktop fills all the monitors as if they were one screen, one behind the other.\nTo stretch a single program, select it and click \"All monitors\" under Position.",
+            () => ArrangeOn(full, Monitors.Combined(_monitors))));
+        AcrossPanel.Children.Add(PresetButton("Thirds across all", TwoScreens, Across(thirds),
+            "Three equal columns over all the monitors as if they were one screen.",
+            () => ArrangeOn(thirds, Monitors.Combined(_monitors))));
+
+        foreach (var p in ArrangePresets.All)
+            PresetPanel.Children.Add(PresetButton(p.Name, OneScreen, p.Slots,
+                $"{p.Description}\n" +
+                (p.Slots.Count == 1 ? "Every ticked program on the outlined monitor fills it." :
+                 $"Fills {p.Slots.Count} windows with the outlined monitor's ticked programs, in their current left-to-right order. Other monitors stay as they are.") +
+                "\nWith All monitors picked, it treats them as one screen.",
+                () => ArrangeOn(p, ArrangeMonitor())));
+
+        // Pictures for the two-monitor buttons: the preset repeated on each screen, or drawn once over both.
+        static IReadOnlyList<(double, double, double, double)> OnEach(ArrangePreset p) =>
+            TwoScreens.SelectMany(s => p.Slots.Select(q => (s.X + q.X * s.W / 100, s.Y + q.Y * s.H / 100, q.W * s.W / 100, q.H * s.H / 100))).ToList();
+        static IReadOnlyList<(double, double, double, double)> Across(ArrangePreset p) =>
+            p.Slots.Select(q => (q.X, 14 + q.Y * 0.72, q.W, q.H * 0.72)).ToList();
+    }
+
+    private static Button PresetButton(string name, IEnumerable<(double X, double Y, double W, double H)> screens,
+        IEnumerable<(double X, double Y, double W, double H)> slots, string tip, Action click)
     {
         var accent = new SolidColorBrush(Color.FromRgb(0xFF, 0x7A, 0x1A));
         var frame = new SolidColorBrush(Color.FromRgb(0x80, 0x84, 0x90));
-        foreach (var p in ArrangePresets.All)
+        const double iw = 96, ih = 56, pad = 3;
+        var icon = new Canvas { Width = iw, Height = ih };
+        foreach (var (x, y, w, h) in screens)
         {
-            const double iw = 96, ih = 56, pad = 3;
-            var icon = new Canvas { Width = iw, Height = ih };
-            icon.Children.Add(new Rectangle { Width = iw, Height = ih, Stroke = frame, StrokeThickness = 1, RadiusX = 3, RadiusY = 3 });
-            foreach (var (x, y, w, h) in p.Slots)
-            {
-                var r = new Rectangle
-                {
-                    Width = Math.Max(2, (iw - 2 * pad) * w / 100 - 2),
-                    Height = Math.Max(2, (ih - 2 * pad) * h / 100 - 2),
-                    Fill = accent,
-                    Opacity = 0.85,
-                    RadiusX = 1.5, RadiusY = 1.5,
-                };
-                Canvas.SetLeft(r, pad + (iw - 2 * pad) * x / 100 + 1);
-                Canvas.SetTop(r, pad + (ih - 2 * pad) * y / 100 + 1);
-                icon.Children.Add(r);
-            }
-            var content = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
-            content.Children.Add(icon);
-            content.Children.Add(new TextBlock
-            {
-                Text = p.Name, FontSize = 11, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
-                MaxWidth = 116, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 4, 0, 0),
-            });
-            var btn = new Button
-            {
-                Content = content,
-                Padding = new Thickness(6, 6, 6, 6),
-                Margin = new Thickness(0, 0, 0, 6),
-                HorizontalAlignment = HorizontalAlignment.Stretch,
-                HorizontalContentAlignment = HorizontalAlignment.Center,
-                ToolTip = $"{p.Description}\n" +
-                          (p.Slots.Count == 1 ? "Every ticked program on the outlined monitor fills it." :
-                           $"Fills {p.Slots.Count} windows with the outlined monitor's ticked programs, in their current left-to-right order. Other monitors stay as they are."),
-            };
-            btn.Click += (_, _) => ApplyPreset(p);
-            PresetPanel.Children.Add(btn);
+            var r = new Rectangle { Width = iw * w / 100, Height = ih * h / 100, Stroke = frame, StrokeThickness = 1, RadiusX = 5, RadiusY = 5 };
+            Canvas.SetLeft(r, iw * x / 100);
+            Canvas.SetTop(r, ih * y / 100);
+            icon.Children.Add(r);
         }
+        foreach (var (x, y, w, h) in slots)
+        {
+            var r = new Rectangle
+            {
+                Width = Math.Max(2, (iw - 2 * pad) * w / 100 - 2),
+                Height = Math.Max(2, (ih - 2 * pad) * h / 100 - 2),
+                Fill = accent,
+                Opacity = 0.85,
+                RadiusX = 2.5, RadiusY = 2.5,
+            };
+            Canvas.SetLeft(r, pad + (iw - 2 * pad) * x / 100 + 1);
+            Canvas.SetTop(r, pad + (ih - 2 * pad) * y / 100 + 1);
+            icon.Children.Add(r);
+        }
+        var content = new StackPanel { HorizontalAlignment = HorizontalAlignment.Center };
+        content.Children.Add(icon);
+        content.Children.Add(new TextBlock
+        {
+            Text = name, FontSize = 11, TextWrapping = TextWrapping.Wrap, TextAlignment = TextAlignment.Center,
+            MaxWidth = 116, HorizontalAlignment = HorizontalAlignment.Center, Margin = new Thickness(0, 6, 0, 0),
+        });
+        var btn = new Button
+        {
+            Content = content,
+            Padding = new Thickness(8, 10, 8, 8),
+            Margin = new Thickness(0, 0, 0, 10),
+            HorizontalAlignment = HorizontalAlignment.Stretch,
+            HorizontalContentAlignment = HorizontalAlignment.Center,
+            ToolTip = tip,
+        };
+        btn.Click += (_, _) => click();
+        return btn;
     }
 
-    /// <summary>The one monitor the Arrange buttons work on: clicked in the picture or picked in the list.</summary>
-    private MonitorInfo ArrangeMonitor() =>
-        _monitors.FirstOrDefault(m => m.Key == ArrangeMonitorCombo.SelectedItem as string) ?? Monitors.Primary(_monitors);
+    /// <summary>What the Arrange buttons work on: one monitor, or all of them as one screen.</summary>
+    private MonitorInfo ArrangeMonitor()
+    {
+        var key = ArrangeMonitorCombo.SelectedItem as string;
+        return Monitors.IsAll(key) ? Monitors.Combined(_monitors) : _monitors.FirstOrDefault(m => m.Key == key) ?? Monitors.Primary(_monitors);
+    }
+
+    /// <summary>The single monitor a program counts as being on; one stretched over several counts where its middle is.</summary>
+    private MonitorInfo HomeMonitor(AppEntry app)
+    {
+        var mon = MonitorFor(app, out _);
+        return Monitors.IsAll(mon.Key) ? Monitors.AtCentre(TargetRect(app, mon), _monitors) : mon;
+    }
 
     private void SetArrangeTarget(MonitorInfo mon) => ArrangeMonitorCombo.SelectedItem = mon.Key;
 
@@ -2014,51 +2076,72 @@ public partial class MainWindow : Window
     {
         var key = ArrangeMonitorCombo.SelectedItem as string;
         foreach (var (k, frame) in _targetFrames)
-            frame.Visibility = _targetFrames.Count > 1 && k == key ? Visibility.Visible : Visibility.Collapsed;
+            frame.Visibility = _targetFrames.Count > 1 && (k == key || Monitors.IsAll(key)) ? Visibility.Visible : Visibility.Collapsed;
     }
 
-    private void ApplyPreset(ArrangePreset preset)
+    /// <summary>Arrange one monitor's programs on it, or (with all monitors as the target) the whole desktop's over all of them.</summary>
+    private void ArrangeOn(ArrangePreset preset, MonitorInfo mon)
+    {
+        bool all = Monitors.IsAll(mon.Key);
+        // One monitor at a time: never take programs from another monitor.
+        var apps = ProgramsToArrange(all ? null : mon);
+        if (apps == null) return;
+        ApplyArrangement(preset.Name, all ? "across all monitors" : $"on {mon.Key}", preset.Slots.Count, apps,
+            () => ArrangePresets.Apply(preset, apps, mon, _monitors));
+    }
+
+    /// <summary>Use the preset on every monitor at once, sharing out the desktop's programs.</summary>
+    private void ArrangeOnEach(ArrangePreset preset, string name)
+    {
+        var apps = ProgramsToArrange(null);
+        if (apps == null) return;
+        ApplyArrangement(name, $"over {_monitors.Count} monitors", preset.Slots.Count * _monitors.Count, apps,
+            () => ArrangePresets.ApplyToEach(preset, apps, _monitors));
+    }
+
+    /// <summary>This desktop's ticked programs on one monitor (null = on any), left to right; null, with the reason shown, if there are none.</summary>
+    private List<AppEntry>? ProgramsToArrange(MonitorInfo? only)
     {
         CommitEdits();
         var desk = _cfg.Desktops.ElementAtOrDefault(_canvasDesktop);
-        if (desk == null) return;
+        if (desk == null) return null;
         var candidates = _cfg.Apps
             .Where(a => a.Enabled && !a.NotOpenAtLastScan && ReferenceEquals(AppSelector.DesktopFor(_cfg, a), desk))
             .ToList();
         if (candidates.Count == 0)
         {
             SetStatus($"No ticked programs on desktop {_canvasDesktop + 1} to arrange.");
-            return;
+            return null;
         }
-
-        // One monitor at a time: never take programs from another monitor.
-        var mon = ArrangeMonitor();
-        var onMonitor = candidates.Where(a => MonitorFor(a, out _).DeviceName == mon.DeviceName).ToList();
-        if (onMonitor.Count == 0)
+        var chosen = only == null ? candidates : candidates.Where(a => HomeMonitor(a).DeviceName == only.DeviceName).ToList();
+        if (chosen.Count == 0)
         {
-            var elsewhere = string.Join(", ", candidates.GroupBy(a => MonitorFor(a, out _).Key).Select(g => $"{g.Count()} on {g.Key}"));
-            SetStatus($"Nothing to arrange on {mon.Key}: this desktop's ticked programs are elsewhere ({elsewhere}). " +
+            var elsewhere = string.Join(", ", candidates.GroupBy(a => HomeMonitor(a).Key).Select(g => $"{g.Count()} on {g.Key}"));
+            SetStatus($"Nothing to arrange on {only!.Key}: this desktop's ticked programs are elsewhere ({elsewhere}). " +
                       "Drag some onto it in the picture, or click the other monitor.");
-            return;
+            return null;
         }
-        var apps = onMonitor
+        return chosen
             .Select(a => (App: a, Rect: TargetRect(a, MonitorFor(a, out _))))
             .OrderBy(t => (t.Rect.Left + t.Rect.Right) / 2).ThenBy(t => (t.Rect.Top + t.Rect.Bottom) / 2)
             .Select(t => t.App)
             .ToList();
+    }
 
+    private void ApplyArrangement(string name, string where, int slots, List<AppEntry> apps, Func<List<AppEntry>> apply)
+    {
         _undoArrange = apps.Select(a => (a, a.Place.Monitor, a.Place.Rect.X, a.Place.Rect.Y, a.Place.Rect.W, a.Place.Rect.H, a.Place.State)).ToList();
         List<AppEntry> moved;
         _dragging = true; // one redraw at the end, not one per property
-        try { moved = ArrangePresets.Apply(preset, apps, mon); }
+        try { moved = apply(); }
         finally { _dragging = false; }
 
         Redraw();
         ShowDetails(refreshOnly: true);
         UndoArrangeButton.IsEnabled = true;
         int notMoved = apps.Count - moved.Count;
-        SetStatus($"{preset.Name}: arranged {moved.Count} program(s) on {mon.Key}" +
-                  (notMoved > 0 ? $"; {notMoved} more on this monitor weren't moved (this layout has {preset.Slots.Count} slots)" : "") +
+        SetStatus($"{name}: arranged {moved.Count} program(s) {where}" +
+                  (notMoved > 0 ? $"; {notMoved} more weren't moved (this layout has {slots} slots)" : "") +
                   ". Click Apply now to move the real windows, and Save to keep it.");
     }
 
@@ -2119,11 +2202,20 @@ public partial class MainWindow : Window
         ShowDetails();
     }
 
+    /// <summary>The connected monitors, plus "All monitors" when there's more than one.</summary>
+    private List<string> MonitorChoices()
+    {
+        var keys = _monitors.Select(m => m.Key).ToList();
+        if (keys.Count > 1) keys.Add(Monitors.AllKey);
+        return keys;
+    }
+
     private void RefreshMonitors(bool redraw = true)
     {
         _monitors = Monitors.GetAll();
         var keep = ArrangeMonitorCombo.SelectedItem as string;
-        var items = _monitors.Select(m => m.Key).ToList();
+        var items = MonitorChoices();
+        AcrossPanel.Visibility = _monitors.Count > 1 ? Visibility.Visible : Visibility.Collapsed;
         ArrangeMonitorCombo.ItemsSource = items;
         ArrangeMonitorCombo.SelectedItem = keep != null && items.Contains(keep) ? keep : Monitors.Primary(_monitors).Key;
         MonitorSummaryText.Text = string.Join("   ", _monitors.Select(m =>

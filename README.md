@@ -14,9 +14,11 @@ If you work across several virtual desktops (terminals on one, editors on anothe
 - **Places every window exactly.** Each window goes to its virtual desktop, monitor, position and size.
   - Missing desktops are created and named.
   - Positions are stored as percentages of each monitor's usable area, so they survive resolution changes.
+  - A window can also be set to *All monitors*, which treats them as one screen. If only one monitor is connected, it uses that one.
 - **Starts from what you already have.** *Scan open windows* reads every window on every virtual desktop and builds the layout from it.
 - **Arranges a desktop in one click.** The *Arrange* list on the right of the canvas has three equal columns, the same with one column split into 3 or 4 stacked windows (left, middle or right), two halves with either side split into 2, 3 or 4 stacked windows, and the Windows 11 Snap layouts (halves, ⅔ + ⅓, quarters, ¼ + ½ + ¼, top + bottom). It fills them with the ticked programs in left-to-right order, and *Undo* puts them back.
   - With several monitors, it arranges one at a time: click a monitor in the picture (it gets an orange outline), then a layout. Drag a program's box across to use it on another monitor.
+  - *Across all monitors* has one program per monitor (maximized), halves on each, and one or three programs stretched over all of them. To use any other layout that way, pick *All monitors* in the list, or click outside the monitors in the picture.
 - **Lets you arrange things visually.** The editor shows your real monitors to scale. Drag windows around, resize them from any edge or corner, or type exact pixel positions.
 - **Lets you switch things off.** Untick a program or a whole desktop to leave it out of startup without deleting it.
   - The *Check* and *Uncheck* menus tick or untick everything with a given status, such as "not open" or "in place".

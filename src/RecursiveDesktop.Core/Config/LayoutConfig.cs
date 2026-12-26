@@ -223,7 +223,8 @@ public sealed class PlaceSpec : ObservableObject
 
     /// <summary>Desktop name (from the desktops list) or 1-based number. Null = leave where it opens.</summary>
     public string? Desktop { get => _desktop; set => Set(ref _desktop, string.IsNullOrWhiteSpace(value) ? null : value); }
-    /// <summary>"primary", a 1-based number (left to right), a monitor name like "DELL U2723QE" or "\\.\DISPLAY2".</summary>
+    /// <summary>"primary", a 1-based number (left to right), a monitor name like "DELL U2723QE" or "\\.\DISPLAY2",
+    /// or "All monitors" to treat them as one big screen.</summary>
     public string Monitor { get => _monitor; set => Set(ref _monitor, string.IsNullOrWhiteSpace(value) ? "primary" : value); }
     /// <summary>Position and size as percentages of the monitor's work area (the area without the taskbar).</summary>
     public PercentRect Rect { get; set; } = new();

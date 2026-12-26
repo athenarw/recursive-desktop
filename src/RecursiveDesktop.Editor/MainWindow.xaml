@@ -9,14 +9,14 @@
         <!-- A program's box on the layout canvas. Tag holds the label text. -->
         <ControlTemplate x:Key="AppBoxTemplate" TargetType="Thumb">
             <Border Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}"
-                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="3">
+                    BorderThickness="{TemplateBinding BorderThickness}" CornerRadius="7">
                 <TextBlock Text="{Binding Tag, RelativeSource={RelativeSource TemplatedParent}}" Foreground="White"
-                           FontWeight="SemiBold" Margin="5,3" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
+                           FontWeight="SemiBold" Margin="8,5" TextWrapping="Wrap" TextTrimming="CharacterEllipsis"
                            IsHitTestVisible="False" />
             </Border>
         </ControlTemplate>
         <ControlTemplate x:Key="HandleTemplate" TargetType="Thumb">
-            <Border Background="#F2FFFFFF" BorderBrush="#FF202020" BorderThickness="1" CornerRadius="2" />
+            <Border Background="#F2FFFFFF" BorderBrush="#FF202020" BorderThickness="1" CornerRadius="3" />
         </ControlTemplate>
 
         <Style x:Key="Label" TargetType="TextBlock">
@@ -35,7 +35,7 @@
             <Setter Property="Margin" Value="0,2,0,4" />
         </Style>
         <Style x:Key="Field" TargetType="DockPanel">
-            <Setter Property="Margin" Value="0,2" />
+            <Setter Property="Margin" Value="0,4" />
         </Style>
         <Style x:Key="Mono" TargetType="TextBlock">
             <Setter Property="FontFamily" Value="Consolas" />
@@ -70,8 +70,8 @@
                 <MenuItem x:Name="ThemeSystem" Header="_System theme" IsCheckable="True" Tag="system" Click="Theme_Click" />
             </MenuItem>
         </Menu>
-        <ToolBarTray DockPanel.Dock="Top">
-            <ToolBar>
+        <ToolBarTray DockPanel.Dock="Top" IsLocked="True">
+            <ToolBar Padding="0" Margin="6,2">
                 <Button Content="Save" Click="Save_Click" ToolTip="Save the layout (Ctrl+S)" />
                 <Separator />
                 <Button Content="Scan open windows" Click="Scan_Click" FontWeight="SemiBold"
@@ -125,17 +125,17 @@
             </Grid.RowDefinitions>
 
             <!-- ============ Sidebar: desktops and stages ============ -->
-            <TabControl x:Name="SidebarTabs" Grid.Column="0" Grid.Row="0" Margin="6" SelectionChanged="SidebarTabs_SelectionChanged">
+            <TabControl x:Name="SidebarTabs" Grid.Column="0" Grid.Row="0" Margin="10" SelectionChanged="SidebarTabs_SelectionChanged">
                 <TabItem Header="Desktops">
                     <DockPanel Margin="0,6,0,0">
                         <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}"
                                    Text="Each folder is a virtual desktop. Untick a desktop or program to leave it out of startup. Drag a program onto another folder to move it." />
-                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
-                            <Button Content="+ Desktop" Click="AddDesktop_Click" Margin="0,0,4,4" />
-                            <Button Content="Remove desktop" Click="RemoveDesktop_Click" Margin="0,0,4,4" />
-                            <Button Content="+ Program" Click="AddApp_Click" Margin="0,0,4,4" />
-                            <Button Content="Duplicate" Click="DuplicateApp_Click" Margin="0,0,4,4" />
-                            <Button Content="Remove program" Click="RemoveApp_Click" Margin="0,0,4,4" />
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                            <Button Content="+ Desktop" Click="AddDesktop_Click" Margin="0,0,8,8" />
+                            <Button Content="Remove desktop" Click="RemoveDesktop_Click" Margin="0,0,8,8" />
+                            <Button Content="+ Program" Click="AddApp_Click" Margin="0,0,8,8" />
+                            <Button Content="Duplicate" Click="DuplicateApp_Click" Margin="0,0,8,8" />
+                            <Button Content="Remove program" Click="RemoveApp_Click" Margin="0,0,8,8" />
                         </WrapPanel>
                         <TreeView x:Name="DesktopTree" SelectedItemChanged="Tree_SelectedItemChanged" />
                     </DockPanel>
@@ -148,13 +148,13 @@
                                   Content="Group windows of the same program"
                                   ToolTip="Show all windows of one program (e.g. every Slack or Firefox window) as one group you can drag between stages"
                                   Checked="GroupsCheck_Changed" Unchecked="GroupsCheck_Changed" />
-                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,6,0,0">
-                            <Button Content="+ Stage" Click="AddStage_Click" Margin="0,0,4,4" />
-                            <Button Content="Remove stage" Click="RemoveStage_Click" Margin="0,0,4,4" />
-                            <Button Content="Stage ▲" Click="StageUp_Click" Margin="0,0,4,4" />
-                            <Button Content="Stage ▼" Click="StageDown_Click" Margin="0,0,4,4" />
-                            <Button Content="Program ▲" Click="AppUp_Click" Margin="0,0,4,4" />
-                            <Button Content="Program ▼" Click="AppDown_Click" Margin="0,0,4,4" />
+                        <WrapPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
+                            <Button Content="+ Stage" Click="AddStage_Click" Margin="0,0,8,8" />
+                            <Button Content="Remove stage" Click="RemoveStage_Click" Margin="0,0,8,8" />
+                            <Button Content="Stage ▲" Click="StageUp_Click" Margin="0,0,8,8" />
+                            <Button Content="Stage ▼" Click="StageDown_Click" Margin="0,0,8,8" />
+                            <Button Content="Program ▲" Click="AppUp_Click" Margin="0,0,8,8" />
+                            <Button Content="Program ▼" Click="AppDown_Click" Margin="0,0,8,8" />
                         </WrapPanel>
                         <TreeView x:Name="StageTree" SelectedItemChanged="Tree_SelectedItemChanged" />
                     </DockPanel>
@@ -164,26 +164,32 @@
             <GridSplitter Grid.Column="1" Grid.Row="0" Width="5" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
 
             <!-- ============ Centre: the selected desktop's layout ============ -->
-            <DockPanel Grid.Column="2" Grid.Row="0" Margin="6">
+            <DockPanel Grid.Column="2" Grid.Row="0" Margin="10">
                 <TextBlock x:Name="CanvasTitle" DockPanel.Dock="Top" FontSize="16" FontWeight="SemiBold" Margin="0,4,0,6" />
                 <!-- Arrangement presets: a scrolling list down the right side of the canvas. -->
-                <DockPanel DockPanel.Dock="Right" Width="150" Margin="10,0,0,0">
+                <DockPanel DockPanel.Dock="Right" Width="164" Margin="14,0,0,0">
                     <TextBlock DockPanel.Dock="Top" Text="Arrange" FontWeight="SemiBold" FontSize="14" />
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}"
-                               Text="Click a monitor in the picture, then a layout. Only that monitor's ticked programs move. Drag a box across to use it on another monitor." />
+                               Text="Click a monitor in the picture, then a layout. Only that monitor's ticked programs move. Drag a box across to use it on another monitor. Click outside the monitors to pick all of them." />
                     <TextBlock DockPanel.Dock="Top" Text="Monitor" Opacity="0.75" Margin="0,4,0,2" />
                     <ComboBox DockPanel.Dock="Top" x:Name="ArrangeMonitorCombo" SelectionChanged="ArrangeMonitorCombo_SelectionChanged"
-                              ToolTip="The monitor to arrange, outlined in orange in the picture. Clicking a monitor or a program there picks it too." />
+                              ToolTip="The monitor to arrange, outlined in orange in the picture. Clicking a monitor or a program there picks it too. All monitors treats them as one screen." />
                     <Button DockPanel.Dock="Top" x:Name="UndoArrangeButton" Content="Undo last arrange" Click="UndoArrange_Click"
-                            Margin="0,6,0,8" IsEnabled="False" HorizontalAlignment="Stretch"
+                            Margin="0,8,0,10" IsEnabled="False" HorizontalAlignment="Stretch"
                             ToolTip="Put the programs back where they were before the last arrangement" />
                     <ScrollViewer VerticalScrollBarVisibility="Auto" HorizontalScrollBarVisibility="Disabled">
-                        <StackPanel x:Name="PresetPanel" Margin="0,0,4,0" />
+                        <StackPanel Margin="0,0,8,0">
+                            <StackPanel x:Name="AcrossPanel" Visibility="Collapsed">
+                                <TextBlock Text="Across all monitors" FontWeight="SemiBold" Margin="0,0,0,6" />
+                            </StackPanel>
+                            <TextBlock Text="On the picked monitor" FontWeight="SemiBold" Margin="0,6,0,6" />
+                            <StackPanel x:Name="PresetPanel" />
+                        </StackPanel>
                     </ScrollViewer>
                 </DockPanel>
                 <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,6,0,0"
                            Text="Drag a box to move it. Select it to get handles on every side and corner for resizing. Snaps to 0.5% of the monitor's usable area (hold Shift to turn snapping off). Faded boxes are left out of startup. Programs with no desktop set appear on every desktop." />
-                <Border BorderBrush="#FF555555" BorderThickness="1" Background="#FF1B1B1F" ClipToBounds="True">
+                <Border BorderBrush="#FF555555" BorderThickness="1" Background="#FF1B1B1F" CornerRadius="10" ClipToBounds="True">
                     <Canvas x:Name="LayoutCanvas" Background="Transparent" SizeChanged="LayoutCanvas_SizeChanged"
                             MouseLeftButtonDown="LayoutCanvas_MouseLeftButtonDown" />
                 </Border>
@@ -192,7 +198,7 @@
             <GridSplitter Grid.Column="3" Grid.Row="0" Width="5" HorizontalAlignment="Stretch" ResizeBehavior="PreviousAndNext" />
 
             <!-- ============ Right: details for whatever is selected ============ -->
-            <ScrollViewer Grid.Column="4" Grid.Row="0" VerticalScrollBarVisibility="Auto" Margin="6">
+            <ScrollViewer Grid.Column="4" Grid.Row="0" VerticalScrollBarVisibility="Auto" Margin="10">
                 <StackPanel>
                     <TextBlock x:Name="NoSelectionText" Style="{StaticResource Hint}"
                                Text="Select a desktop, stage or program on the left." />
@@ -208,9 +214,9 @@
                         <CheckBox Content="Include this desktop's programs in startup" IsChecked="{Binding Enabled}" Margin="128,4,0,4" />
                         <TextBlock x:Name="DesktopInfoText" Style="{StaticResource Hint}" Margin="128,4,0,4" />
                         <WrapPanel Margin="128,4,0,0">
-                            <Button Content="Switch to it in Windows" Click="SwitchToDesktop_Click" Margin="0,0,4,4" />
-                            <Button Content="+ Program here" Click="AddApp_Click" Margin="0,0,4,4" />
-                            <Button Content="Preview on screen" Click="Preview_Click" Margin="0,0,4,4" />
+                            <Button Content="Switch to it in Windows" Click="SwitchToDesktop_Click" Margin="0,0,8,8" />
+                            <Button Content="+ Program here" Click="AddApp_Click" Margin="0,0,8,8" />
+                            <Button Content="Preview on screen" Click="Preview_Click" Margin="0,0,8,8" />
                         </WrapPanel>
                         <TextBlock Text="Monitors" Style="{StaticResource Section}" />
                         <TextBlock x:Name="MonitorListText" FontFamily="Consolas" TextWrapping="Wrap" />
@@ -259,7 +265,7 @@
                             <TextBlock Text="Monitor" Style="{StaticResource Label}" />
                             <ComboBox x:Name="MonitorCombo" IsEditable="True"
                                       LostKeyboardFocus="MonitorCombo_Commit" DropDownClosed="MonitorCombo_Commit"
-                                      ToolTip="primary, a number (left to right) or a monitor name" />
+                                      ToolTip="primary, a number (left to right), a monitor name, or All monitors" />
                         </DockPanel>
                         <DockPanel Style="{StaticResource Field}">
                             <TextBlock Text="Window state" Style="{StaticResource Label}" />
@@ -268,28 +274,28 @@
                         <DockPanel Style="{StaticResource Field}">
                             <TextBlock Text="X / Y  (% of monitor)" Style="{StaticResource Label}" />
                             <UniformGrid Columns="2">
-                                <TextBox Text="{Binding Place.Rect.X}" Margin="0,0,4,0" />
+                                <TextBox Text="{Binding Place.Rect.X}" Margin="0,0,8,0" />
                                 <TextBox Text="{Binding Place.Rect.Y}" />
                             </UniformGrid>
                         </DockPanel>
                         <DockPanel Style="{StaticResource Field}">
                             <TextBlock Text="W / H  (% of monitor)" Style="{StaticResource Label}" />
                             <UniformGrid Columns="2">
-                                <TextBox Text="{Binding Place.Rect.W}" Margin="0,0,4,0" />
+                                <TextBox Text="{Binding Place.Rect.W}" Margin="0,0,8,0" />
                                 <TextBox Text="{Binding Place.Rect.H}" />
                             </UniformGrid>
                         </DockPanel>
                         <DockPanel Style="{StaticResource Field}">
                             <TextBlock Text="Left / Top  (px)" Style="{StaticResource Label}" />
                             <UniformGrid Columns="2">
-                                <TextBox x:Name="PxLeft" Margin="0,0,4,0" KeyDown="Px_KeyDown" LostFocus="Px_LostFocus" />
+                                <TextBox x:Name="PxLeft" Margin="0,0,8,0" KeyDown="Px_KeyDown" LostFocus="Px_LostFocus" />
                                 <TextBox x:Name="PxTop" KeyDown="Px_KeyDown" LostFocus="Px_LostFocus" />
                             </UniformGrid>
                         </DockPanel>
                         <DockPanel Style="{StaticResource Field}">
                             <TextBlock Text="Width / Height  (px)" Style="{StaticResource Label}" />
                             <UniformGrid Columns="2">
-                                <TextBox x:Name="PxWidth" Margin="0,0,4,0" KeyDown="Px_KeyDown" LostFocus="Px_LostFocus" />
+                                <TextBox x:Name="PxWidth" Margin="0,0,8,0" KeyDown="Px_KeyDown" LostFocus="Px_LostFocus" />
                                 <TextBox x:Name="PxHeight" KeyDown="Px_KeyDown" LostFocus="Px_LostFocus" />
                             </UniformGrid>
                         </DockPanel>
@@ -323,24 +329,26 @@
                         <TextBlock x:Name="AppMonitorText" Style="{StaticResource Hint}" Margin="0,6,0,0" />
 
                         <WrapPanel Margin="128,6,0,0">
-                            <Button Content="Left ½" Tag="0,0,50,100" Click="Preset_Click" Margin="0,0,4,4" />
-                            <Button Content="Right ½" Tag="50,0,50,100" Click="Preset_Click" Margin="0,0,4,4" />
-                            <Button Content="Full" Tag="0,0,100,100" Click="Preset_Click" Margin="0,0,4,4" />
-                            <Button Content="TL ¼" Tag="0,0,50,50" Click="Preset_Click" Margin="0,0,4,4" />
-                            <Button Content="TR ¼" Tag="50,0,50,50" Click="Preset_Click" Margin="0,0,4,4" />
-                            <Button Content="BL ¼" Tag="0,50,50,50" Click="Preset_Click" Margin="0,0,4,4" />
-                            <Button Content="BR ¼" Tag="50,50,50,50" Click="Preset_Click" Margin="0,0,4,4" />
+                            <Button Content="Left ½" Tag="0,0,50,100" Click="Preset_Click" Margin="0,0,8,8" />
+                            <Button Content="Right ½" Tag="50,0,50,100" Click="Preset_Click" Margin="0,0,8,8" />
+                            <Button Content="Full" Tag="0,0,100,100" Click="Preset_Click" Margin="0,0,8,8" />
+                            <Button Content="All monitors" Click="AllMonitors_Click" Margin="0,0,8,8"
+                                    ToolTip="Stretch this program's window over every monitor" />
+                            <Button Content="TL ¼" Tag="0,0,50,50" Click="Preset_Click" Margin="0,0,8,8" />
+                            <Button Content="TR ¼" Tag="50,0,50,50" Click="Preset_Click" Margin="0,0,8,8" />
+                            <Button Content="BL ¼" Tag="0,50,50,50" Click="Preset_Click" Margin="0,0,8,8" />
+                            <Button Content="BR ¼" Tag="50,50,50,50" Click="Preset_Click" Margin="0,0,8,8" />
                         </WrapPanel>
                         <WrapPanel Margin="128,2,0,0">
-                            <Button Content="Capture this one" Click="CaptureSelected_Click" Margin="0,0,4,4" />
-                            <Button Content="Show on screen" Click="FlashSelected_Click" Margin="0,0,4,4" />
-                            <Button Content="Apply this one" Click="ApplySelected_Click" Margin="0,0,4,4" />
+                            <Button Content="Capture this one" Click="CaptureSelected_Click" Margin="0,0,8,8" />
+                            <Button Content="Show on screen" Click="FlashSelected_Click" Margin="0,0,8,8" />
+                            <Button Content="Apply this one" Click="ApplySelected_Click" Margin="0,0,8,8" />
                         </WrapPanel>
 
                         <TextBlock Text="Launch" Style="{StaticResource Section}" />
                         <DockPanel Style="{StaticResource Field}">
                             <TextBlock Text="Command" Style="{StaticResource Label}" />
-                            <Button DockPanel.Dock="Right" Content="…" Click="BrowseCommand_Click" Margin="4,0,0,0" ToolTip="Browse for a program" />
+                            <Button DockPanel.Dock="Right" Content="…" Click="BrowseCommand_Click" Margin="8,0,0,0" ToolTip="Browse for a program" />
                             <TextBox Text="{Binding Launch.Command, UpdateSourceTrigger=PropertyChanged}"
                                      ToolTip="Path or name of the program. %LOCALAPPDATA% and other variables are expanded." />
                         </DockPanel>
@@ -387,8 +395,8 @@
                             <TextBox Text="{Binding SettleSeconds}" ToolTip="The title must stop changing this long before the window is placed" />
                         </DockPanel>
                         <WrapPanel Margin="128,4,0,0">
-                            <Button Content="Pick from open windows…" Click="PickWindow_Click" Margin="0,0,4,4" />
-                            <Button Content="Test match" Click="TestMatch_Click" Margin="0,0,4,4" />
+                            <Button Content="Pick from open windows…" Click="PickWindow_Click" Margin="0,0,8,8" />
+                            <Button Content="Test match" Click="TestMatch_Click" Margin="0,0,8,8" />
                         </WrapPanel>
 
                         <TextBlock Text="Notes" Style="{StaticResource Section}" />
@@ -400,7 +408,7 @@
 
             <GridSplitter Grid.Row="1" Grid.ColumnSpan="5" Height="5" HorizontalAlignment="Stretch" ResizeDirection="Rows" />
 
-            <TextBox x:Name="LogBox" Grid.Row="2" Grid.ColumnSpan="5" Margin="6" IsReadOnly="True"
+            <TextBox x:Name="LogBox" Grid.Row="2" Grid.ColumnSpan="5" Margin="10,6,10,10" IsReadOnly="True"
                      FontFamily="Consolas" FontSize="12" VerticalScrollBarVisibility="Auto"
                      HorizontalScrollBarVisibility="Auto" TextWrapping="NoWrap" />
         </Grid>
