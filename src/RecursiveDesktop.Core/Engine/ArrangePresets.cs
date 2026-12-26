@@ -3,7 +3,7 @@ namespace RecursiveDesktop.Core;
 /// <summary>A one-click arrangement: slots in percent of a monitor's usable area, in reading order.</summary>
 public sealed record ArrangePreset(string Id, string Name, string Description, IReadOnlyList<(double X, double Y, double W, double H)> Slots);
 
-/// <summary>Built-in arrangements: the Windows 11 Snap layouts, plus equal columns.</summary>
+/// <summary>Built-in arrangements: the Windows 11 Snap layouts, plus equal columns with one column split into stacked windows.</summary>
 public static class ArrangePresets
 {
     private const double T = 100.0 / 3; // one third, exactly
@@ -12,18 +12,17 @@ public static class ArrangePresets
     {
         new ArrangePreset("thirds", "Thirds", "Three equal columns, full height",
             new[] { (0.0, 0.0, T, 100.0), (T, 0.0, T, 100.0), (2 * T, 0.0, T, 100.0) }),
-        StackedThird(2, 3), StackedThird(1, 3), StackedThird(0, 3),
-        StackedThird(2, 4), StackedThird(1, 4), StackedThird(0, 4),
+        StackedColumn(3, 2, 3), StackedColumn(3, 1, 3), StackedColumn(3, 0, 3),
+        StackedColumn(3, 2, 4), StackedColumn(3, 1, 4), StackedColumn(3, 0, 4),
         new ArrangePreset("halves", "Halves", "Two equal columns, full height (Snap)",
             new[] { (0.0, 0.0, 50.0, 100.0), (50.0, 0.0, 50.0, 100.0) }),
+        StackedColumn(2, 1, 2), StackedColumn(2, 0, 2),
+        StackedColumn(2, 1, 3), StackedColumn(2, 0, 3),
+        StackedColumn(2, 1, 4), StackedColumn(2, 0, 4),
         new ArrangePreset("two-thirds-left", "⅔ + ⅓", "Wide left, narrow right (Snap)",
             new[] { (0.0, 0.0, 2 * T, 100.0), (2 * T, 0.0, T, 100.0) }),
         new ArrangePreset("two-thirds-right", "⅓ + ⅔", "Narrow left, wide right (Snap)",
             new[] { (0.0, 0.0, T, 100.0), (T, 0.0, 2 * T, 100.0) }),
-        new ArrangePreset("half-stack-right", "Half + 2 stacked", "Left half, two stacked on the right (Snap)",
-            new[] { (0.0, 0.0, 50.0, 100.0), (50.0, 0.0, 50.0, 50.0), (50.0, 50.0, 50.0, 50.0) }),
-        new ArrangePreset("stack-left-half", "2 stacked + half", "Two stacked on the left, right half",
-            new[] { (0.0, 0.0, 50.0, 50.0), (0.0, 50.0, 50.0, 50.0), (50.0, 0.0, 50.0, 100.0) }),
         new ArrangePreset("quarters", "Quarters", "Four equal quarters (Snap)",
             new[] { (0.0, 0.0, 50.0, 50.0), (50.0, 0.0, 50.0, 50.0), (0.0, 50.0, 50.0, 50.0), (50.0, 50.0, 50.0, 50.0) }),
         new ArrangePreset("quarter-half-quarter", "¼ + ½ + ¼", "Narrow, wide, narrow: for wide screens (Snap)",
@@ -35,23 +34,25 @@ public static class ArrangePresets
     };
 
     /// <summary>
-    /// Three equal columns where one column (0 = left, 1 = middle, 2 = right) is split into
-    /// <paramref name="rows"/> equal stacked windows. Slots are in reading order: column by column, top to bottom.
+    /// Two or three equal columns where one column (0 = leftmost) is split into
+    /// <paramref name="rows"/> (2 to 4) equal stacked windows. Slots are in reading order: column by column, top to bottom.
     /// </summary>
-    private static ArrangePreset StackedThird(int column, int rows)
+    private static ArrangePreset StackedColumn(int columns, int column, int rows)
     {
+        double width = 100.0 / columns;
         var slots = new List<(double X, double Y, double W, double H)>();
-        for (int c = 0; c < 3; c++)
+        for (int c = 0; c < columns; c++)
         {
             if (c == column)
-                for (int r = 0; r < rows; r++) slots.Add((c * T, r * 100.0 / rows, T, 100.0 / rows));
+                for (int r = 0; r < rows; r++) slots.Add((c * width, r * 100.0 / rows, width, 100.0 / rows));
             else
-                slots.Add((c * T, 0.0, T, 100.0));
+                slots.Add((c * width, 0.0, width, 100.0));
         }
-        var where = column switch { 0 => "left", 1 => "middle", _ => "right" };
-        var frac = rows == 3 ? "⅓" : "¼";
-        return new ArrangePreset($"thirds-{rows}-{where}", $"Thirds, {rows} stacked {where}",
-            $"Three equal columns; the {where} one split into {rows} stacked windows, each {frac} high ({slots.Count} windows)",
+        var where = column == 0 ? "left" : column == columns - 1 ? "right" : "middle";
+        var frac = rows switch { 2 => "½", 3 => "⅓", _ => "¼" };
+        var (name, count) = columns == 2 ? ("Halves", "Two") : ("Thirds", "Three");
+        return new ArrangePreset($"{name.ToLowerInvariant()}-{rows}-{where}", $"{name}, {rows} stacked {where}",
+            $"{count} equal columns; the {where} one split into {rows} stacked windows, each {frac} high ({slots.Count} windows)",
             slots);
     }
 
