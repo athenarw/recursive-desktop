@@ -4,6 +4,10 @@ Newest first.
 
 ## Unreleased
 
+- **Arrange one monitor at a time.** Click a monitor in the picture, or any program on it, and it gets an orange
+  outline; the *Arrange* buttons then move only that monitor's programs. This changes behaviour: the *Auto* choice,
+  which picked the monitor with the most programs, is gone, and arranging an empty monitor no longer takes programs
+  from the others. Drag a program's box across to use it on another monitor.
 - **More half-and-half arrangements.** The *Arrange* list now has two halves with either side split into 2, 3 or 4
   stacked windows. The 3 and 4 versions are new. The two existing 2-stacked ones ("Half + 2 stacked" and
   "2 stacked + half") are now called "Halves, 2 stacked right" and "Halves, 2 stacked left", to match, and sit

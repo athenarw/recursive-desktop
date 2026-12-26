@@ -170,10 +170,10 @@
                 <DockPanel DockPanel.Dock="Right" Width="150" Margin="10,0,0,0">
                     <TextBlock DockPanel.Dock="Top" Text="Arrange" FontWeight="SemiBold" FontSize="14" />
                     <TextBlock DockPanel.Dock="Top" Style="{StaticResource Hint}"
-                               Text="Click a layout to arrange this desktop's ticked programs, in their left-to-right order." />
+                               Text="Click a monitor in the picture, then a layout. Only that monitor's ticked programs move. Drag a box across to use it on another monitor." />
                     <TextBlock DockPanel.Dock="Top" Text="Monitor" Opacity="0.75" Margin="0,4,0,2" />
-                    <ComboBox DockPanel.Dock="Top" x:Name="ArrangeMonitorCombo"
-                              ToolTip="Which monitor the arrangement uses. Auto = the one most of this desktop's programs are on." />
+                    <ComboBox DockPanel.Dock="Top" x:Name="ArrangeMonitorCombo" SelectionChanged="ArrangeMonitorCombo_SelectionChanged"
+                              ToolTip="The monitor to arrange, outlined in orange in the picture. Clicking a monitor or a program there picks it too." />
                     <Button DockPanel.Dock="Top" x:Name="UndoArrangeButton" Content="Undo last arrange" Click="UndoArrange_Click"
                             Margin="0,6,0,8" IsEnabled="False" HorizontalAlignment="Stretch"
                             ToolTip="Put the programs back where they were before the last arrangement" />
@@ -184,7 +184,8 @@
                 <TextBlock DockPanel.Dock="Bottom" Style="{StaticResource Hint}" Margin="0,6,0,0"
                            Text="Drag a box to move it. Select it to get handles on every side and corner for resizing. Snaps to 0.5% of the monitor's usable area (hold Shift to turn snapping off). Faded boxes are left out of startup. Programs with no desktop set appear on every desktop." />
                 <Border BorderBrush="#FF555555" BorderThickness="1" Background="#FF1B1B1F" ClipToBounds="True">
-                    <Canvas x:Name="LayoutCanvas" Background="Transparent" SizeChanged="LayoutCanvas_SizeChanged" />
+                    <Canvas x:Name="LayoutCanvas" Background="Transparent" SizeChanged="LayoutCanvas_SizeChanged"
+                            MouseLeftButtonDown="LayoutCanvas_MouseLeftButtonDown" />
                 </Border>
             </DockPanel>
 

@@ -75,6 +75,7 @@ public partial class MainWindow : Window
     private double _scale = 1, _offX, _offY;
     private readonly Dictionary<AppEntry, Thumb> _boxes = new();
     private readonly List<Thumb> _handles = new();
+    private readonly Dictionary<string, Rectangle> _targetFrames = new(); // monitor key -> its "arranging this one" outline
 
     // Tree state
     private readonly HashSet<object> _collapsed = new();
@@ -1476,6 +1477,7 @@ public partial class MainWindow : Window
         c.Children.Clear();
         _boxes.Clear();
         _handles.Clear();
+        _targetFrames.Clear();
         UpdateCanvasTitle();
         if (_monitors.Count == 0 || c.ActualWidth < 50 || c.ActualHeight < 50) return;
 
@@ -1501,12 +1503,43 @@ public partial class MainWindow : Window
             Canvas.SetLeft(label, CX(m.Bounds.Left) + 4);
             Canvas.SetTop(label, CY(m.Bounds.Bottom) - 16);
             c.Children.Add(label);
+            AddTargetFrame(m);
         }
 
         foreach (var app in _cfg.Apps)
             if (IsOnDesktop(app, _canvasDesktop)) DrawApp(app);
 
         UpdateHighlight();
+        UpdateTargetFrame();
+    }
+
+    /// <summary>Clicking a monitor's background makes it the one the Arrange buttons use.</summary>
+    private void LayoutCanvas_MouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        if (_scale <= 0) return;
+        var p = e.GetPosition(LayoutCanvas);
+        int x = (int)Math.Floor((p.X - _offX) / _scale), y = (int)Math.Floor((p.Y - _offY) / _scale);
+        if (_monitors.FirstOrDefault(m => m.Bounds.Contains(x, y)) is { } hit) SetArrangeTarget(hit);
+    }
+
+    /// <summary>An outline just outside the monitor, above its windows, so a maximized window can't hide it.</summary>
+    private void AddTargetFrame(MonitorInfo m)
+    {
+        const double gap = 3;
+        var frame = new Rectangle
+        {
+            Width = m.Bounds.Width * _scale + 2 * gap,
+            Height = m.Bounds.Height * _scale + 2 * gap,
+            Stroke = new SolidColorBrush(Color.FromRgb(0xFF, 0x7A, 0x1A)),
+            StrokeThickness = gap,
+            IsHitTestVisible = false,
+            Visibility = Visibility.Collapsed,
+        };
+        Canvas.SetLeft(frame, CX(m.Bounds.Left) - gap);
+        Canvas.SetTop(frame, CY(m.Bounds.Top) - gap);
+        Panel.SetZIndex(frame, 150);
+        LayoutCanvas.Children.Add(frame);
+        _targetFrames[m.Key] = frame;
     }
 
     private void AddRect(RECT r, Color fill, Color stroke, double thickness)
@@ -1568,7 +1601,7 @@ public partial class MainWindow : Window
 
         // A Thumb raises DragStarted/DragCompleted on a plain click too, so only commit if it actually moved.
         bool moved = false;
-        box.PreviewMouseLeftButtonDown += (_, _) => SelectFromCanvas(app);
+        box.PreviewMouseLeftButtonDown += (_, _) => { SelectFromCanvas(app); SetArrangeTarget(MonitorFor(app, out _)); };
         box.DragStarted += (_, _) => { _dragging = true; moved = false; };
         box.DragDelta += (_, e) =>
         {
@@ -1704,6 +1737,7 @@ public partial class MainWindow : Window
             app.Place.Rect.W = Math.Max(1, pct.W);
             app.Place.Rect.H = Math.Max(1, pct.H);
             if (app.Place.State == TargetState.Maximized) app.Place.State = TargetState.Normal; // dragging means you want a size
+            SetArrangeTarget(mon); // follow the program to the monitor it was dropped on
         }
         finally
         {
@@ -1918,7 +1952,6 @@ public partial class MainWindow : Window
 
     // ================================================================ arrangement presets
 
-    private const string AutoMonitor = "Auto";
     private List<(AppEntry App, string Monitor, double X, double Y, double W, double H, TargetState State)>? _undoArrange;
 
     /// <summary>One button per preset, each with a small picture of its layout.</summary>
@@ -1960,21 +1993,28 @@ public partial class MainWindow : Window
                 HorizontalAlignment = HorizontalAlignment.Stretch,
                 HorizontalContentAlignment = HorizontalAlignment.Center,
                 ToolTip = $"{p.Description}\n" +
-                          (p.Slots.Count == 1 ? "Every ticked program on this desktop fills the monitor." :
-                           $"Fills {p.Slots.Count} windows with this desktop's ticked programs, in their current left-to-right order."),
+                          (p.Slots.Count == 1 ? "Every ticked program on the outlined monitor fills it." :
+                           $"Fills {p.Slots.Count} windows with the outlined monitor's ticked programs, in their current left-to-right order. Other monitors stay as they are."),
             };
             btn.Click += (_, _) => ApplyPreset(p);
             PresetPanel.Children.Add(btn);
         }
     }
 
-    /// <summary>The monitor picked in the Arrange bar, or (Auto) the one most of these programs are on.</summary>
-    private MonitorInfo ArrangeMonitor(List<AppEntry> apps)
+    /// <summary>The one monitor the Arrange buttons work on: clicked in the picture or picked in the list.</summary>
+    private MonitorInfo ArrangeMonitor() =>
+        _monitors.FirstOrDefault(m => m.Key == ArrangeMonitorCombo.SelectedItem as string) ?? Monitors.Primary(_monitors);
+
+    private void SetArrangeTarget(MonitorInfo mon) => ArrangeMonitorCombo.SelectedItem = mon.Key;
+
+    private void ArrangeMonitorCombo_SelectionChanged(object sender, SelectionChangedEventArgs e) => UpdateTargetFrame();
+
+    /// <summary>Outline the monitor being arranged. Doesn't redraw, so it's safe while a box is being pressed.</summary>
+    private void UpdateTargetFrame()
     {
-        if (ArrangeMonitorCombo.SelectedItem is string key && key != AutoMonitor && Monitors.Resolve(key, _monitors) is { } picked)
-            return picked;
-        var common = apps.GroupBy(a => MonitorFor(a, out _).DeviceName).OrderByDescending(g => g.Count()).FirstOrDefault()?.Key;
-        return _monitors.FirstOrDefault(m => m.DeviceName == common) ?? Monitors.Primary(_monitors);
+        var key = ArrangeMonitorCombo.SelectedItem as string;
+        foreach (var (k, frame) in _targetFrames)
+            frame.Visibility = _targetFrames.Count > 1 && k == key ? Visibility.Visible : Visibility.Collapsed;
     }
 
     private void ApplyPreset(ArrangePreset preset)
@@ -1991,10 +2031,17 @@ public partial class MainWindow : Window
             return;
         }
 
-        var mon = ArrangeMonitor(candidates);
-        // Prefer the programs already on that monitor; if none are, bring the desktop's programs to it.
+        // One monitor at a time: never take programs from another monitor.
+        var mon = ArrangeMonitor();
         var onMonitor = candidates.Where(a => MonitorFor(a, out _).DeviceName == mon.DeviceName).ToList();
-        var apps = (onMonitor.Count > 0 ? onMonitor : candidates)
+        if (onMonitor.Count == 0)
+        {
+            var elsewhere = string.Join(", ", candidates.GroupBy(a => MonitorFor(a, out _).Key).Select(g => $"{g.Count()} on {g.Key}"));
+            SetStatus($"Nothing to arrange on {mon.Key}: this desktop's ticked programs are elsewhere ({elsewhere}). " +
+                      "Drag some onto it in the picture, or click the other monitor.");
+            return;
+        }
+        var apps = onMonitor
             .Select(a => (App: a, Rect: TargetRect(a, MonitorFor(a, out _))))
             .OrderBy(t => (t.Rect.Left + t.Rect.Right) / 2).ThenBy(t => (t.Rect.Top + t.Rect.Bottom) / 2)
             .Select(t => t.App)
@@ -2076,10 +2123,9 @@ public partial class MainWindow : Window
     {
         _monitors = Monitors.GetAll();
         var keep = ArrangeMonitorCombo.SelectedItem as string;
-        var items = new List<string> { AutoMonitor };
-        items.AddRange(_monitors.Select(m => m.Key));
+        var items = _monitors.Select(m => m.Key).ToList();
         ArrangeMonitorCombo.ItemsSource = items;
-        ArrangeMonitorCombo.SelectedItem = keep != null && items.Contains(keep) ? keep : AutoMonitor;
+        ArrangeMonitorCombo.SelectedItem = keep != null && items.Contains(keep) ? keep : Monitors.Primary(_monitors).Key;
         MonitorSummaryText.Text = string.Join("   ", _monitors.Select(m =>
             $"{m.Index}: {m.Key} {m.Bounds.Width}×{m.Bounds.Height} @{m.ScalePercent}%{(m.IsPrimary ? "*" : "")}"));
         if (_selection is DesktopDef) UpdateMonitorList();
